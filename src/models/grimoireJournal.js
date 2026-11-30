@@ -1,5 +1,6 @@
 // Read live quest state without inventing completion or future campaign rewards.
-export function grimoireQuests(quest, spade, clover, diamond, heart) {
+// finale: { sileWon, done } (the boss fights' wins), for the last chapter.
+export function grimoireQuests(quest, spade, clover, diamond, heart, finale = null) {
   const stage=quest.stage,embers=quest.embers.filter(e=>e.taken).length;
   const archive=spade?.castle.discovery.count??0;
   const witness=Boolean(spade?.echo.recovered),crown=Boolean(spade?.castle.discovery.complete);
@@ -15,12 +16,14 @@ export function grimoireQuests(quest, spade, clover, diamond, heart) {
   const fitted=diamond?.fitted??0;
   return [
     {id:'hound',chapter:'I · THE CROSSING',title:'The Ember Hound',done:stage==='cured',locked:false,
-      progress:stage==='companion'?'Your companion walks beside you.':stage==='cured'?'The pup rests with the Shrine Keeper at the Grimoire Tower':`${embers}/3 embers gathered`,
+      // progress is the always-on tracker line, so it says what to do next (playtesters stalled here not knowing)
+      progress:stage==='companion'?'Hold Shift to run wild and stir chaos':stage==='cured'?'The pup rests with the Shrine Keeper at the Grimoire Tower'
+        :stage==='return'?'3/3 embers · bring them to the Shrine Keeper':`${embers}/3 embers · follow the blue route`,
       hint:stage==='cured'?'Go west to Spade. Find Neris at the Lantern Refuge, the first house on your right after the gate.'
-        :stage==='return'?'You have all three embers. Bring them to the Shrine Keeper at the Grimoire Tower, then stand still to offer them.'
-        :stage==='cursed'?(quest.houndCarrying?'Follow the hound to the embers. Chaos raises their peaks; approach the hound calmly for the ember it carries.'
-          :'Gather the remaining embers, then return to the shrine. Chaos reveals their high resting places.')
-        :'Explore with your companion. Walk softly and approach calmly; E lets you pet it. If chaos awakens its curse, the shrine knows the cure.',
+        :stage==='return'?'You have all three embers. Follow the blue route back to the Shrine Keeper at the Grimoire Tower, then walk calmly and stand still to offer them.'
+        :stage==='cursed'?(quest.houndCarrying?'Follow the blue route and the arrow to the embers. Stay in chaos (Shift or G): it raises the peaks they rest on. For the ember the hound carries, calm down and walk up to it.'
+          :'Follow the blue route to the remaining embers, then back to the shrine. Stay in chaos (Shift or G): it raises the peaks they rest on.')
+        :'The world has two moods. Calm (walking) keeps it soft, and people and the shrine only speak to you then. Chaos (hold Shift to run, or press G) reshapes the land and raises peaks you cannot reach in calm. The seal at the bottom right shows which you are in. Stir chaos now: it wakes your companion’s curse and starts the quest.',
       stamp:'PACT RESTORED',destination:stage==='cured'?'spade-refuge':'quest'},
     {id:'swarm',chapter:'II · THE SPADE KINGDOM',title:'The Swarm Remembers',done:chapter==='complete',locked:early,
       progress:early?'Begins after the Ember Hound is cured':{meet:'Neris waits at the Lantern Refuge',lanterns:`${campaign?.lit??0}/3 memory lanterns lit`,
@@ -89,5 +92,11 @@ export function grimoireQuests(quest, spade, clover, diamond, heart) {
           report:'Stand still to calm down, then return to Orin beside the relay in the quarry to receive the Prism Sigil.',
           complete:'The workers are free and you carry the Prism Sigil. Return to Spade with all four sigils; the Hollow Crown is waiting.'}[diamondStage],
       stamp:'PRISM SIGIL',destination:diamondStage==='complete'?'spade-castle':diamondStage==='collect'?'diamond-row':'diamond-quarry'},
+    {id:'last-page',chapter:'VI · THE HOLLOW CROWN',title:'The Last Page',done:Boolean(finale?.done),locked:!finale?.sileWon,
+      progress:finale?.done?'The Fourfold Accord, renewed':finale?.sileWon?'Spade Castle · the Crown Observatory, top floor':'Requires Sile’s defeat at the Prism Citadel',
+      hint:finale?.done?'The Hollow Gate is closed and the light is coming back to Spade.'
+        :finale?.sileWon?'The Hollow Gate has opened over Spade. Go back to Spade Castle: through the hall, up both stairways to the Crown Observatory on the top floor, and walk up to the three empty thrones. Veyr is waiting.'
+        :'Beat Sile at the Prism Citadel.',
+      stamp:'THE ACCORD RENEWED',destination:'spade-castle'},
   ];
 }

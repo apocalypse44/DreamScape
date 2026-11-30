@@ -11,22 +11,30 @@ export function createCameraController({ camera, state, player, chunks, terrainH
   raycaster.camera = camera; // a Sprite in an obstacle root throws on a ray without one (then solid() skips it)
   const obstacles = [], hits = [];
   let boomDistance = null;
+  function gather() {
+    obstacles.length = 0;
+    // A 64 m chunk cannot intersect the ~5 m boom from the other side
+    // of the world. Keep a generous margin for decorations past its edge.
+    for (const chunk of chunks.values()) {
+      if (Math.abs(chunk.position.x - player.position.x) <= 80 &&
+          Math.abs(chunk.position.z - player.position.z) <= 80) obstacles.push(chunk);
+    }
+    obstacles.push(...staticObstacles);
+    obstacles.forEach(chunk => chunk.updateMatrixWorld(true));
+  }
   return {
+    /** Metres of open space from `from` along unit `dir` (up to `far`), against the walls the camera avoids. */
+    clearance(from, dir, far) {
+      gather(); raycaster.set(from, dir); raycaster.near = 0; raycaster.far = far; hits.length = 0;
+      return solid(raycaster.intersectObjects(obstacles, true, hits))?.distance ?? far;
+    },
     update(dt = 1 / 60) {
       camera.rotation.order = 'YXZ';
       camera.rotation.set(state.pitch, state.yaw, 0);
       // Over-the-shoulder: the boom pivots right of the head, so the character sits left of
       // centre and screen centre points at the world ahead, not the player.
       direction.set(1, 0, 0).applyEuler(camera.rotation);
-      obstacles.length = 0;
-      // A 64 m chunk cannot intersect the ~5 m boom from the other side
-      // of the world. Keep a generous margin for decorations past its edge.
-      for (const chunk of chunks.values()) {
-        if (Math.abs(chunk.position.x - player.position.x) <= 80 &&
-            Math.abs(chunk.position.z - player.position.z) <= 80) obstacles.push(chunk);
-      }
-      obstacles.push(...staticObstacles);
-      obstacles.forEach(chunk => chunk.updateMatrixWorld(true));
+      gather();
       raycaster.set(player.position, direction);
       raycaster.near = 0;
       raycaster.far = SHOULDER + 0.3;

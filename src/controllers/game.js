@@ -122,12 +122,18 @@ export function startGame(ui, { testStartId = null, playtest = null } = {}) {
   const gates = createKingdomGates({ scene, world, onReady: root => atmosphere?.prepare?.(root) });
   let doorScene = null, cloverScenes = null; // created below, with the camera controls
   let pages = null; // the grimoire page reveals, made once the scene and camera exist
-  let bosses = null; // Morcant and Sile (bossFights.js), made once the traveller exists
+  let bosses = null; // Morcant, Sile and the finale (bossFights.js), made once the traveller exists
+  const finaleState = { get sileWon() { return Boolean(bosses?.won.has('sile')); }, get done() { return Boolean(bosses?.won.has('finale')); } }; // for the journal's last chapter
   const mana = createMana(); // G surges into Chaos (MANA_PLAN.md)
   const motes = createMoteField({ groundAt: (x, z) => world.surfaceHeight(x, z), canSpawnAt: (x, z) => !world.isLandmarkArea(x, z) });
   const moteView = createManaMoteView(scene);
   // Quest progress refills the bar: a step (ember, lantern, fragment, arch) +10%, a new inventory item +25%.
   const milestones = createMilestones();
+  const MODE_TIPS = { // shown once per session, the first time the world switches each way
+    chaos: 'CHAOS · THE LAND RESHAPES AND PEAKS RISE · NEW PATHS OPEN · WALK SLOWLY TO CALM DOWN',
+    calm: 'CALM · THE WORLD SETTLES · PEOPLE AND THE SHRINE SPEAK TO YOU AGAIN · HOLD SHIFT OR PRESS G FOR CHAOS',
+  };
+  let seenMode = null; const explained = new Set();
   const earn = (amount, label) => { mana.add(amount); toast(`MANA +${Math.round(amount * 100)}% · ${label}`, 2000); };
   const questStep = (key, count) => { const n = milestones.reach(key, count); if (n) earn(n * 0.1, 'QUEST PROGRESS'); };
   // Each sigil returns a page; Heart's Tide Sigil (page IV) and Diamond's Prism Sigil (page V) then open a boss fight.
@@ -205,8 +211,8 @@ export function startGame(ui, { testStartId = null, playtest = null } = {}) {
   const navigation = createNavigation({ scene, camera, player, quest, companion, terrainHeight,
     obstacles: groundObstacles, version: () => world.terrainVersion, shrine: SHRINE });
   const worldMap = createWorldMap({ world, player, state, quest, spade, clover: livingRoad.model, heart: heart.model, diamond: diamond.model, inventory, companion, navigation, gates: gates.gates, canvas: renderer.domElement,
-    diamondLocations: diamondMapLocations(world.diamond), hasBlade: () => !!bosses?.won.has('morcant') }); // the sigil-blade, forged when Morcant falls
-  const help = createHelpPanel({ quest, spade, clover: livingRoad.model, heart: heart.model, diamond: diamond.model, state });
+    diamondLocations: diamondMapLocations(world.diamond), hasBlade: () => !!bosses?.won.has('morcant'), finale: finaleState }); // the sigil-blade, forged when Morcant falls
+  const help = createHelpPanel({ quest, spade, clover: livingRoad.model, heart: heart.model, diamond: diamond.model, state, finale: finaleState });
   const houndScene = createHoundCutscene({ camera, state, player, companion, keys, pointerButtons, terrainHeight, onReset: reset, canvas: renderer.domElement,
     getKeeper: () => encounters?.keeper,
     onCureComplete() {
@@ -227,7 +233,8 @@ export function startGame(ui, { testStartId = null, playtest = null } = {}) {
   const heartPast = createHeartPastFlashback({ scene, layout: heart.model.layout, look: memory.look, state, npcs: cast, groundAt: terrainHeight, heart, tidewell });
   cloverScenes = createCloverScenes({ camera, state, keys, campaign: livingRoad, canvas: renderer.domElement, flashbacks: { severing, mark, chainOrder, heartPast }, groundAt: terrainHeight,
     heart: heartGate && { x: heartGate.x, y: terrainHeight(heartGate.x, heartGate.z), z: heartGate.z } }); // gates expose only name, x, z
-  pages = createGrimoirePages({ scene, camera, state, keys, player, canvas: renderer.domElement });
+  pages = createGrimoirePages({ scene, camera, state, keys, player, canvas: renderer.domElement,
+    clearance: (from, dir, far) => viewCamera.clearance(from, dir, far) }); // viewCamera is made further down; called only when a page plays
   for (const from of ['nim', 'gate']) cloverScenes.define(from === 'nim' ? 'heart-quake' : 'heart-quake-gate', heartVisionShot({ model: heart.model, terrainHeight, from }));
   props = createProps({ scene, world, blockers: () => [...quest.platforms, ...quest.embers, ...wayfinding.colliders, ...gates.gates, ...VILLAGERS.map(({ home: [x, z] }) => ({ x, z })), ...towerPlaza.colliders, ...diamond.blockers], onReady: root => atmosphere?.prepare?.(root) });
   // Where an NPC must not stand: ground obstacles (not other NPCs) and solid structures at ground level.
@@ -313,7 +320,7 @@ export function startGame(ui, { testStartId = null, playtest = null } = {}) {
     }
     character.reset?.();
     updateChunks();
-    diamondArrived = Boolean(testStart && testStart.chapter >= 5);
+    diamondArrived = Boolean(testStart && testStart.chapter >= 5); sileToldOfSpade = false;
     diamondStage = diamond.model.stage;
   }
   // Stress test: [ and ] change how many chunks are loaded and reshaped each frame.
@@ -352,7 +359,7 @@ export function startGame(ui, { testStartId = null, playtest = null } = {}) {
       const key = `dreamscape.practiced.${kind}`;
       try { if (new URLSearchParams(location.search).has('scene') || localStorage.getItem(key)) return null; localStorage.setItem(key, '1'); } catch { return null; }
       state.cinematic = true; document.exitPointerLock?.();
-      return askPractice(kind === 'sile' ? 'Sile the Harvester' : 'Morcant the Gatekeeper')
+      return askPractice(kind === 'sile' ? 'Sile the Harvester' : kind === 'finale' ? 'the Triad and the Hollow Crown' : 'Morcant the Gatekeeper')
         .then(practice => { playtest?.note('boss-prompt', { boss: kind, practice }); return practice ? openLab() : null; })
         .finally(() => { state.cinematic = false; state.awaitResume = true; });
     } });
@@ -417,7 +424,10 @@ export function startGame(ui, { testStartId = null, playtest = null } = {}) {
       return a[1].clone().lerp(b[1], b[0] > a[0] ? Math.min(1, (t - a[0]) / (b[0] - a[0])) : 0); };
     cloverScenes.define(`diamond-${name.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}`, { ...shot, keys, focus: ['arrival', 'power'].includes(name) ? along : undefined });
   }
-  let diamondArrived = false, diamondStage = diamond.model.stage;
+  let diamondArrived = false, diamondStage = diamond.model.stage, sileToldOfSpade = false;
+  // The three Triad thrones on the castle's top floor: the observatory's back gallery (spadeCastle.js: u 169-175, floor top
+  // 30.12; the bindings stand at u 170.6). World x = -344 - u.
+  const atObservatoryThrones = p => Math.abs(p.y - 2.05 - 30.12) < 1.5 && Math.hypot(p.x - (-344 - 172), p.z) < 5;
   window.dreamscape.chainOrder = chainOrder; window.dreamscape.heartPast = heartPast; // e.g. dreamscape.scenes.queue('heart-past')
   // Heart's shots are laid out from its gate. The memory streams terrain between the town and the reef.
   for (const [name, shot] of Object.entries(HEART_SHOTS)) {
@@ -581,6 +591,11 @@ export function startGame(ui, { testStartId = null, playtest = null } = {}) {
     pages.observe(!spade.reachAt && !livingRoad.reachAt && !houndScene.active && !doorScene.active && !cloverScenes.active && !cloverScenes.pending && state.locked && !state.mapOpen && !skyIsland.journey.blocked && player.grounded);
     pages.update(dt);
     // A boss fight opens once its page has been read and nothing else owns the camera.
+    if (bosses.won.has('sile') && !bosses.busy && !sileToldOfSpade) { // after Sile: say plainly where the end is
+      sileToldOfSpade = true;
+      toast('THE HOLLOW GATE OPENS OVER SPADE · NERIS · “It’s turning over the castle, and Veyr is with it. Come to the Crown Observatory: the castle’s top floor, where the three thrones stand.”', 14000);
+    }
+    if (bosses.won.has('sile') && !bosses.won.has('finale') && !bosses.busy && atObservatoryThrones(player.position)) bosses.queue('finale'); // FINALE_DESIGN.md §1: the empty thrones
     bosses.observe(!pages.active && !pages.pending && !houndScene.active && !doorScene.active && !cloverScenes.active && !cloverScenes.pending && state.locked && !state.mapOpen && !skyIsland.journey.blocked && player.grounded);
     let cameraDistance;
     if (pages.active) cameraDistance = camera.position.distanceTo(player.position); // as in the movement lab: the traveller stays drawn until the book's camera passes through him
@@ -594,7 +609,8 @@ export function startGame(ui, { testStartId = null, playtest = null } = {}) {
     const reach = spade.reachAt ?? livingRoad.reachAt;
     if (reach) state.swarmGesture = 'grab';
     const rope = heart.grapple;
-    character.update(dt, cameraDistance, houndScene.active ? null : bosses.castAt ?? reach ?? swarmCast, bosses.shown,
+    // dt * timeScale: the finale's slow-motion shots slow the traveller too
+    character.update(dt * bosses.timeScale, cameraDistance, houndScene.active ? null : bosses.castAt ?? reach ?? swarmCast, bosses.shown,
       bosses.rope ?? { anchor: rope.anchor, reach: rope.reach, phase: rope.phase, flip: rope.flip });
     navigation.update(dt, houndScene.active); // after the camera, so the arrow matches this frame's view
     worldMap.update();
@@ -638,6 +654,11 @@ export function startGame(ui, { testStartId = null, playtest = null } = {}) {
     darkenCastle();
     updateShortcuts();
     updateSeal({ chaos: state.chaos, mode: state.mode, mana: mana.value, hold: mana.holdLeft, holdMax: MANA.hold, ready: !mana.blocked(state.mode) });
+    // The first switch each way says what the mode does (playtesters didn't connect running to the world changing).
+    if (state.mode !== seenMode) {
+      if (seenMode && !explained.has(state.mode)) { explained.add(state.mode); toast(MODE_TIPS[state.mode], 6000); }
+      seenMode = state.mode;
+    }
     music.update(dt);
     lamps.update(camera.position);
     // Behind the opaque intro, draw only every 4th frame: enough to keep compiling shaders and uploading
@@ -681,7 +702,7 @@ export function startGame(ui, { testStartId = null, playtest = null } = {}) {
   else if (sceneParam === 'hound-cure') quest.debugStage('cured');  // the cure, then the memory, the keeper's lead and page I
   else if (sceneParam === 'door') doorScene.queue(0);               // Spade's castle doors
   else if (/^page-[0-4]$/.test(sceneParam ?? '')) pages.queue(Number(sceneParam.slice(5)));
-  else if (sceneParam === 'morcant' || sceneParam === 'sile') bosses.queue(sceneParam); // a boss fight, straight away
+  else if (['morcant', 'sile', 'finale'].includes(sceneParam)) bosses.queue(sceneParam); // a boss fight (or the whole finale), straight away
   else if (sceneParam) {
     cloverScenes.queue(sceneParam);
     const page = { mark: 0, sigil: 2, 'diamond-lead': 4 }[sceneParam]; // the page each of these scenes leads into in the campaign

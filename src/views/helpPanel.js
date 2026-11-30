@@ -14,7 +14,7 @@ const CONTROLS = [
   ['1–5', 'Demo: jump to the tower or a kingdom gate'], ['I', 'Hide side panels'],
 ];
 
-export function createHelpPanel({ quest, spade, clover, heart, diamond, state }) {
+export function createHelpPanel({ quest, spade, clover, heart, diamond, state, finale = null }) {
   const button = document.createElement('button');
   button.id = 'helpButton'; button.type = 'button';
   button.setAttribute('aria-label', 'What to do next (H)'); button.setAttribute('aria-expanded', 'false');
@@ -27,7 +27,7 @@ export function createHelpPanel({ quest, spade, clover, heart, diamond, state })
     <small class="help-foot">CALM · WALK GENTLY &nbsp;✧&nbsp; CHAOS · RUN OR G &nbsp;✧&nbsp; H CLOSES</small>`;
   document.body.append(button, panel);
 
-  let pinned = false, peek = 0, last = null, poll = 0;
+  let pinned = false, peek = 0, last = null, lastProgress = null, poll = 0;
   const show = () => {
     panel.hidden = !(pinned || peek > 0);
     button.setAttribute('aria-expanded', String(!panel.hidden));
@@ -41,7 +41,7 @@ export function createHelpPanel({ quest, spade, clover, heart, diamond, state })
   });
 
   function current() {
-    const tasks = grimoireQuests(quest, spade, clover, diamond, heart);
+    const tasks = grimoireQuests(quest, spade, clover, diamond, heart, finale);
     return tasks.find(t => !t.done && !t.locked) ?? tasks.at(-1);
   }
   const tracker = document.querySelector('#questGoal'); // the objective under the world clock: same step, short form
@@ -62,11 +62,11 @@ export function createHelpPanel({ quest, spade, clover, heart, diamond, state })
       if (peek > 0 && (peek -= dt) <= 0) show();
       if ((poll -= dt) > 0) return;
       poll = 0.5;
-      const task = current(), step = `${task.id}:${task.hint}`;
+      const task = current(), step = `${task.id}:${task.hint}`, progress = task.done ? 'Done' : task.progress;
+      if (progress !== lastProgress) { lastProgress = progress; render(task); } // counts (embers 1/3 → 2/3) change without a new hint
       if (step === last) return;
-      const first = last === null;
       last = step; render(task);
-      if (!first && !pinned) { peek = PEEK; show(); } // a new step: show it once as a tip
+      if (!pinned) { peek = PEEK; show(); } // a new step (or the first one, at game start): show it once as a tip
     },
   };
 }

@@ -8,9 +8,10 @@ const fixture=()=>({quest:{stage:'companion',embers:[{taken:false},{taken:false}
 const ARCHIVE=2,WITNESS=3,CROWN=4;
 test('grimoire hints follow the hound quest without marking an unfinished cure complete',()=>{
   const {quest,spade}=fixture();
-  let tasks=grimoireQuests(quest,spade);assert.equal(tasks.length,8);assert.equal(tasks.some(t=>t.done),false);
+  let tasks=grimoireQuests(quest,spade);assert.equal(tasks.length,9);assert.equal(tasks.some(t=>t.done),false);
+  assert.match(tasks[0].progress,/Shift/);assert.match(tasks[0].hint,/Chaos/); // step 1 says how to start: stir chaos
   quest.stage='cursed';quest.houndCarrying=true;quest.embers[0].taken=true;
-  const hound=grimoireQuests(quest,spade)[0];assert.equal(hound.done,false);assert.match(hound.hint,/calmly/);assert.match(hound.progress,/1\/3/);
+  const hound=grimoireQuests(quest,spade)[0];assert.equal(hound.done,false);assert.match(hound.hint,/calm down/);assert.match(hound.progress,/1\/3/);
   quest.stage='return';quest.embers.forEach(e=>e.taken=true);
   assert.equal(grimoireQuests(quest,spade)[0].done,false);assert.match(grimoireQuests(quest,spade)[0].hint,/offer/);
   quest.stage='cured';assert.equal(grimoireQuests(quest,spade)[0].done,true);assert.equal(grimoireQuests(quest,spade)[0].stamp,'PACT RESTORED');
@@ -57,7 +58,7 @@ test('active parkour hints and completion inscriptions remain useful without fut
   const {quest,spade}=fixture();spade.campaign.stage='complete';spade.echo.engaged=true;spade.echo.objective='Be still on the witness seal.';
   const tasks=grimoireQuests(quest,spade);
   assert.equal(tasks[WITNESS].hint,spade.echo.objective);
-  assert.equal(new Set(tasks.map(t=>t.stamp)).size,8);
+  assert.equal(new Set(tasks.map(t=>t.stamp)).size,9);
   assert.ok(tasks.every(t=>['quest','spade-refuge','spade-anchor','spade-castle','clover-archive','clover-scar','clover-sky-chest','heart-nim','heart-sera','heart-reef','diamond-quarry','diamond-row'].includes(t.destination)));
   assert.equal(grimoireQuests(quest,undefined)[CROWN].done,false);
   assert.equal(grimoireQuests(quest,undefined)[1].done,false);
@@ -125,4 +126,12 @@ test('Diamond journal explains recovery from a jam without granting completion',
   const card=grimoireQuests(quest,spade,undefined,diamond).find(t=>t.id==='unbroken-pattern');
   assert.equal(card.done,false);assert.equal(card.locked,false);
   assert.match(card.progress,/jammed/);assert.match(card.hint,/X to lift/);assert.match(card.hint,/V to refit/);
+});
+
+test('the last chapter opens after Sile and points to the Crown Observatory at the top of Spade Castle',()=>{
+  const {quest,spade}=fixture(),last=f=>grimoireQuests(quest,spade,undefined,undefined,undefined,f).at(-1);
+  assert.equal(last(null).id,'last-page');assert.equal(last(null).locked,true);
+  const open=last({sileWon:true,done:false});assert.equal(open.locked,false);assert.equal(open.done,false);
+  assert.match(open.hint,/Spade Castle/);assert.match(open.hint,/Crown Observatory/);assert.match(open.hint,/thrones/);assert.equal(open.destination,'spade-castle');
+  assert.equal(last({sileWon:true,done:true}).done,true);
 });

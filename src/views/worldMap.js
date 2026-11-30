@@ -60,7 +60,25 @@ const CSS = `
 #worldMap { position: fixed; inset: 0; z-index: 30; display: none; place-items: center;
   background: radial-gradient(circle at center, rgba(20,16,8,.55), rgba(3,5,4,.88)); backdrop-filter: blur(6px); }
 #worldMap.open { display: grid; }
+#minimap { position: fixed; z-index: 3; left: 3vw; bottom: 44px; width: 150px; height: 150px; border-radius: 50%;
+  border: 1px solid rgba(216,178,90,.7); box-shadow: 0 0 0 4px rgba(14,12,8,.55), 0 6px 18px rgba(0,0,0,.5);
+  background: #211d13; pointer-events: none; display: none; }
+body.playing #minimap { display: block; }
+body.grimoire-open #minimap, body.grimoire-open #minimapPlace { display: none; }
+#minimapPlace { position: fixed; z-index: 3; left: 3vw; bottom: 18px; width: 150px; text-align: center; pointer-events: none;
+  color: ${GOLD}; font: 600 9px/1.3 'DM Mono', monospace; letter-spacing: .12em; text-shadow: 0 1px 3px rgba(0,0,0,.9); display: none; }
+body.playing #minimapPlace { display: block; }
+#minimapKey { position: fixed; z-index: 4; left: calc(3vw + 112px); bottom: 162px; display: none; align-items: center; gap: 5px;
+  padding: 3px 7px 3px 3px; border: 1px solid rgba(216,178,90,.7); border-radius: 12px; background: rgba(14,12,8,.82);
+  color: ${GOLD}; font: 600 9px 'DM Mono', monospace; letter-spacing: .14em; cursor: pointer; }
+#minimapKey kbd { padding: 1px 5px; border-radius: 8px; background: ${GOLD}; color: #16120a; font: 700 9px 'DM Mono', monospace; }
+#minimapKey:hover, #minimapKey:focus-visible { box-shadow: 0 0 12px rgba(216,178,90,.45); outline: none; }
+body.playing #minimapKey { display: flex; }
+body.grimoire-open #minimapKey { display: none; }
+@media (max-width: 700px) { #minimapKey { left: calc(16px + 78px); bottom: 128px; } }
+@media (max-width: 700px) { #minimap { width: 110px; height: 110px; left: 16px; bottom: 30px; } #minimapPlace { left: 16px; bottom: 8px; width: 110px; } }
 `;
+const MINI_RADIUS = 140; // metres from the player to the minimap's rim
 
 // Five-leaf clover seal: five heart-shaped leaves rotated 72° apart.
 function drawClover(ctx, x, y, size, fill, stroke) {
@@ -100,7 +118,7 @@ const ITEM_ICONS = {
 
 // The atlas, quest log and carried inventory each have an independent book page.
 // diamondLocations: Diamond's story places, built at runtime from its gate (diamondMapLocations).
-export function createWorldMap({ world, player, state, quest, spade, clover, heart, diamond, inventory, companion, navigation, gates = [], canvas: gameCanvas, diamondLocations = [], hasBlade = () => false }) {
+export function createWorldMap({ world, player, state, quest, spade, clover, heart, diamond, inventory, companion, navigation, gates = [], canvas: gameCanvas, diamondLocations = [], hasBlade = () => false, finale = null }) {
   const heartLocations = heart ? [
     ...(heart.scout ? [{ id: 'heart-nim', name: 'NIM · SERA’S SCOUT', x: heart.scout.x, z: heart.scout.z, note: 'Heart refugee by the Clover gate' }] : []),
     { id: 'heart-sera', name: 'SERA · LISTENING SPRING', x: heart.layout.sera.x, z: heart.layout.sera.z, note: 'River guardian' },
@@ -153,6 +171,47 @@ export function createWorldMap({ world, player, state, quest, spade, clover, hea
   const resume = () => { resumeHint.classList.remove('on'); gameCanvas?.requestPointerLock(); };
   resumeHint.addEventListener('click', resume);
   document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) resumeHint.classList.remove('on'); });
+  // The minimap (bottom left): the atlas's relief around the player, turned so ahead is up, with the quest route.
+  const mini = document.createElement('canvas');
+  mini.id = 'minimap'; mini.setAttribute('aria-hidden', 'true'); // the M atlas is the accessible map
+  const miniPlace = document.createElement('div'); miniPlace.id = 'minimapPlace'; // the closest named place, with its distance
+  const miniKey = document.createElement('button'); // says the full map is on M; a click opens it when the mouse is free
+  miniKey.id = 'minimapKey'; miniKey.type = 'button'; miniKey.setAttribute('aria-label', 'Open the world map (M)');
+  miniKey.innerHTML = '<kbd>M</kbd>MAP';
+  document.body.append(mini, miniPlace, miniKey);
+  const mctx = mini.getContext('2d');
+  let miniDraw = 0;
+  function drawMini() {
+    const size = Math.round(mini.clientWidth * Math.min(devicePixelRatio, 2));
+    if (!size) return;
+    if (mini.width !== size) mini.width = mini.height = size;
+    const r = size / 2, k = r / MINI_RADIUS, p = player.position;
+    let near = null, nearD = Infinity; // ponytail: linear scan of ~40 landmarks at 10 fps
+    for (const l of LANDMARKS) { const d = Math.hypot(l.x - p.x, l.z - p.z); if (d < nearD) { nearD = d; near = l; } }
+    const place = near ? (nearD < 25 ? near.name : `${near.name} · ${Math.round(nearD)} M`) : '';
+    if (miniPlace.textContent !== place) miniPlace.textContent = place;
+    mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.clearRect(0, 0, size, size);
+    mctx.save(); mctx.beginPath(); mctx.arc(r, r, r, 0, Math.PI * 2); mctx.clip();
+    mctx.fillStyle = '#211d13'; mctx.fillRect(0, 0, size, size);
+    // World → minimap: centre on the player, turn by the camera yaw so its forward (-sin, -cos) points up.
+    mctx.translate(r, r); mctx.rotate(state.yaw); mctx.scale(k, k); mctx.translate(-p.x, -p.z);
+    if (relief) mctx.drawImage(relief, CENTER.x - HALF * ASPECT, CENTER.z - HALF, 2 * HALF * ASPECT, 2 * HALF);
+    const route = navigation.points;
+    if (route?.length > 1) {
+      mctx.lineWidth = 4 / k; mctx.lineJoin = mctx.lineCap = 'round'; mctx.strokeStyle = '#46c7ff';
+      mctx.beginPath(); route.forEach((q, i) => i ? mctx.lineTo(q.x, q.z) : mctx.moveTo(q.x, q.z)); mctx.stroke();
+      mctx.fillStyle = '#fff'; mctx.strokeStyle = '#2f9bff'; mctx.lineWidth = 2 / k;
+      for (const q of route) if (q.stop) { mctx.beginPath(); mctx.arc(q.x, q.z, 5 / k, 0, Math.PI * 2); mctx.fill(); mctx.stroke(); }
+    }
+    mctx.restore();
+    // The player, always at the centre pointing up; N on the rim where north (-z) lies.
+    mctx.fillStyle = GOLD; mctx.strokeStyle = '#16120a'; mctx.lineWidth = size * .012;
+    const s = size * .05;
+    mctx.beginPath(); mctx.moveTo(r, r - s * 1.3); mctx.lineTo(r + s, r + s); mctx.lineTo(r, r + s * .4); mctx.lineTo(r - s, r + s); mctx.closePath(); mctx.fill(); mctx.stroke();
+    const nx = r + Math.sin(state.yaw) * (r - size * .09), ny = r - Math.cos(state.yaw) * (r - size * .09);
+    mctx.font = `700 ${Math.round(size * .09)}px 'DM Mono', monospace`; mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
+    mctx.lineWidth = size * .02; mctx.strokeText('N', nx, ny); mctx.fillText('N', nx, ny);
+  }
   const canvas = overlay.querySelector('canvas.map');
   const ctx = canvas.getContext('2d');
   const atlas = overlay.querySelector('.atlas'), spreads = overlay.querySelector('.spreads'), coverCanvas = overlay.querySelector('.atlas-cover canvas');
@@ -233,7 +292,7 @@ export function createWorldMap({ world, player, state, quest, spade, clover, hea
     drawCover(coverCanvas,['lantern','root','tide','prism'].filter(kind=>inventory?.has(`${kind}-sigil`)));
   }
   function updateQuests(){
-    const tasks=grimoireQuests(quest,spade,clover,diamond,heart),items=inventory?.items??[];
+    const tasks=grimoireQuests(quest,spade,clover,diamond,heart,finale),items=inventory?.items??[];
     const signature=JSON.stringify([tasks,items.map(i=>i.id),quest.stage,hasBlade()]);
     if(signature===questSignature)return;
     questSignature=signature;
@@ -317,7 +376,8 @@ export function createWorldMap({ world, player, state, quest, spade, clover, hea
     if(!dir||turning)return;
     if(reducedMotion.matches){show(to);return;}
     const next=dir>0,stay=still(from,next?'left':'right'),leaf=document.createElement('div');
-    leaf.className='leaf';leaf.append(still(from,next?'right':'left'));
+    // not .leaf: that's the HUD's dark panel (main.css), which painted a black slab here
+    leaf.className='turn-leaf';leaf.append(still(from,next?'right':'left'));
     show(to);
     const back=still(to,next?'left':'right');back.classList.add('back');leaf.append(back);
     spreads.append(stay,leaf);
@@ -670,6 +730,7 @@ export function createWorldMap({ world, player, state, quest, spade, clover, hea
   }
 
   button.addEventListener('click', () => setOpen(!open));
+  miniKey.addEventListener('click', () => setOpen(true));
   overlay.querySelector('.map-close').addEventListener('click', () => setOpen(false));
   overlay.addEventListener('click', event => { if (event.target === overlay) setOpen(false); });
   addEventListener('keydown', event => {
@@ -691,8 +752,13 @@ export function createWorldMap({ world, player, state, quest, spade, clover, hea
     get open() { return open; },
     toggle() { setOpen(!open); },
     update() {
-      if (!open) return;
       const now = performance.now();
+      if (!open) {
+        if (!document.body.classList.contains('playing')) return; // not during loading or menus
+        if (!relief && !reliefBuilding) buildRelief().catch(() => { reliefBuilding = true; }); // 3 ms slices per frame; on failure the minimap keeps a plain ground
+        if (now - miniDraw > 100) { miniDraw = now; drawMini(); } // 10 fps is plenty
+        return;
+      }
       if (now - lastDraw < 66) return; // ~15 fps is plenty for a map
       lastDraw = now;
       updateQuests();

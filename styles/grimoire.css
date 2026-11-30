@@ -28,9 +28,9 @@
 #worldMap .still { position: absolute; inset: 0; z-index: 4; }
 #worldMap .still.left { clip-path: inset(0 50% 0 0); }
 #worldMap .still.right { clip-path: inset(0 0 0 50%); }
-#worldMap .leaf { position: absolute; inset: 0; z-index: 5; transform-style: preserve-3d; pointer-events: none; }
-#worldMap .leaf > .still { backface-visibility: hidden; }
-#worldMap .leaf > .back { transform: rotateY(180deg); }
+#worldMap .turn-leaf { position: absolute; inset: 0; z-index: 5; transform-style: preserve-3d; pointer-events: none; will-change: transform; }
+#worldMap .turn-leaf > .still { backface-visibility: hidden; }
+#worldMap .turn-leaf > .back { transform: rotateY(180deg); }
 
 /* Controls: ✕ at the book's corner; OPEN under the closed cover; PREV / NEXT once it is open. */
 #worldMap .map-close { position: absolute; z-index: 9; top: -4px; right: -48px; width: 34px; height: 34px; border: 1px solid #d8b25a99; border-radius: 50%;

@@ -10,6 +10,7 @@ import { EXPRESSIONS } from '../models/faceExpression.js';
 import { createGrapple } from '../models/grapple.js';
 import { createCitadelArena, createArenaHud, citadelGround } from './citadelArena.js';
 import { createGatehall } from './gatehallArena.js';
+import { createFinaleArena, createVoidBlade } from './finaleArena.js';
 import { createSpellBar } from './spellBar.js';
 import { createSpellPracticeArea } from './spellPracticeArea.js';
 import { spellForKey, PAGES } from '../models/grimoireSpells.js';
@@ -34,6 +35,7 @@ async function start(){
   let groundTime=0,living=false,groundDirty=false,inspect=true,portraitYaw=Math.PI+.5,portraitDistance=4.2,portraitHeight=.05,portraitAim=.8;
   const inChasm=(x,z)=>x< -9&&x> -48&&z>22&&z<42; // the sky crossing: only the Tide Hook gets you over
   function ground(x,z){
+    if(x< -150)return -80; // the finale hangs in the void out west: nothing to stand on but its own fragments
     const far=citadelGround(x,z);if(far!==null)return far; // the Prism Citadel mesa, out past the clearing
     if(x>13&&x<24&&z< -12&&z> -43)return -5;
     if(inChasm(x,z))return -12;
@@ -89,6 +91,8 @@ async function start(){
   let crossingCheckpoint={x:-7,z:32,top:0};
   sign('THE SKY CROSSING  ·  HOLD Q',-6,28).rotation.y=Math.PI/2;
   sign('THE STEPS',-3,-17);sign('THE LONG SLOPE',-12,-26);sign('THREE LITTLE LEAPS',18,-11);sign('LIVING GROUND',-12,12);
+  // The Last Page (FINALE_DESIGN.md): Veyr and the Hollow Crown, hung in the void west of the clearing.
+  const finale=createFinaleArena({scene,center:{x:-220,z:0},floor:0,toast});surfaces.push(...finale.platforms);anchorPoints.push(...finale.anchors);let voidShown=false;
   const surfaceAt=createSurfaceAt(surfaces,ground),stepper=createFixedStepper();
   let combat=null,combatState=null,hitstop=0,shake=0;const pressed={attack:false,dodge:false,sheathe:false,chaos:false};
   const yard=createTrainingYard({scene,ground,colliders,onImpact:(heavy)=>{hitstop=heavy?.11:.065;shake=Math.max(shake,heavy?.16:.08);}});
@@ -96,6 +100,7 @@ async function start(){
     locomotion:{walkSpeed:4.2,sprintSpeed:7.8,crouchSpeed:2,smooth:true,variableJump:true,drive:()=>combatState?.drive||grapple.drive},
     courseRecovery:p=>p.position.x>13&&p.position.x<24&&p.position.z< -12&&p.position.y<.5?{x:18,z:-16,top:1.8}
       :inChasm(p.position.x,p.position.z)&&p.position.y< -2?(grapple.reset(),crossingCheckpoint)
+      :finale.active&&p.position.y<finale.lowest?(grapple.reset(),finale.respawn)
       :p.position.z< -52&&p.position.y< -6?(grapple.reset(),arena.entry):null});
   const grapple=createGrapple({anchors:anchorPoints});
   // Sile the Harvester at the Prism Citadel (combat.md): its own arena, cutscenes and HUD.
@@ -114,7 +119,7 @@ async function start(){
   const practice=createSpellPracticeArea({scene,center:{x:-30,z:-30},floor:0,toast});let practiceOn=false;
   sign('SPELL PRACTICE · LMB RMB E Q',-30,-16.5);
   const spellBar=createSpellBar();let pendingRune=null,castPose=0,runeBarOn=null;const castPoint=new T.Vector3(),aimDir=new T.Vector3();
-  const spellArena=()=>gatehall.active?gatehall:arena.active?arena:practiceOn?practice:null;
+  const spellArena=()=>gatehall.active?gatehall:arena.active?arena:finale?.active&&finale.spellsOn?finale:practiceOn?practice:null; // the finale: sword on the mouse, spells on 1 2 E 4
   const runic=()=>gatehall.active||(practiceOn&&!arena.active); // spells on the mouse, no sword
   const runeFight=()=>Boolean(spellArena()&&!spellArena().cinematic&&state.locked);
   const spellKey=code=>runic()||code!=='KeyQ'?spellForKey(code):null;
@@ -149,7 +154,7 @@ async function start(){
   const view=createCameraController({camera,state,player:renderPlayer,chunks:new Map(),terrainHeight:ground,staticObstacles:[obstacles]});
   const avatar=createTravelerCharacter({scene,state,player:renderPlayer,surfaceAt,status,walkSpeed:4.2});
   function reset(target={x:0,z:0,top:0}){
-    keys.clear();pointerButtons.clear();combat?.reset();grapple.reset();arena?.exit();gatehall?.exit();airStrike=null;crossingCheckpoint={x:-7,z:32,top:0};combatState=null;movement.teleport({...target,yaw:0});state.pitch=-.12;state.chaos=.06;state.mode='calm';previous.copy(player.position);renderPosition.copy(player.position);stepper.reset();avatar.reset();
+    keys.clear();pointerButtons.clear();combat?.reset();grapple.reset();arena?.exit();gatehall?.exit();finale?.exit();airStrike=null;crossingCheckpoint={x:-7,z:32,top:0};combatState=null;movement.teleport({...target,yaw:0});state.pitch=-.12;state.chaos=.06;state.mode='calm';previous.copy(player.position);renderPosition.copy(player.position);stepper.reset();avatar.reset();
   }
   reset();
   const explore=document.querySelector('#explore'),portrait=document.querySelector('#portrait');
@@ -160,6 +165,9 @@ async function start(){
   document.querySelector('#reset').onclick=()=>reset();document.querySelector('#gaps').onclick=()=>{reset({x:18,z:-16,top:1.8});inspect=false;};
   document.querySelector('#citadel').onclick=()=>{reset(arena.entry);state.yaw=0;inspect=false;arena.enter();canvas.requestPointerLock();};
   document.querySelector('#gatehall').onclick=()=>{reset(gatehall.entry);state.yaw=0;inspect=false;gatehall.begin();canvas.requestPointerLock();};
+  document.querySelector('#finale').onclick=()=>{reset(finale.entry);state.yaw=0;inspect=false;galleryTarget=null;finale.begin();canvas.requestPointerLock();};
+  for(const [id,from,at] of [['finaleDuo','duo',{...finale.rematch.throwTo,top:0,yaw:0}],['finaleClaim','claim',finale.entry],['finaleVeyr','intro',finale.entry],['finaleSpear','chainShot',{...finale.entry,z:finale.entry.z-2}],['finaleHollow','hollow',finale.fight.hollowEntry],['finaleClash','clashShot',{...finale.fight.hollowEntry,z:finale.fight.hollowEntry.z-8}]])
+    document.querySelector('#'+id).onclick=()=>{reset(at);state.yaw=0;inspect=false;galleryTarget=null;finale.begin(from);canvas.requestPointerLock();};
   document.querySelector('#sky').onclick=()=>{reset({x:-7,z:32,top:0});state.yaw=Math.PI/2;inspect=false;canvas.requestPointerLock();};
   document.querySelector('#livingGround').onchange=e=>{living=e.target.checked;groundDirty=true;};
   canvas.onclick=()=>{if(!inspect&&avatar.loaded&&!state.locked)canvas.requestPointerLock();};
@@ -167,7 +175,7 @@ async function start(){
   canvas.addEventListener('mousedown',e=>{if(!state.locked)return;pointerButtons.add(e.button);if(e.button===0&&!runic())pressed.attack=true;if(runeFight()&&runic()&&e.button===2)pendingRune='tide';});
   addEventListener('mouseup',e=>pointerButtons.delete(e.button));
   document.addEventListener('mousemove',e=>{if(state.locked){state.yaw-=e.movementX*.0022;state.pitch=T.MathUtils.clamp(state.pitch-e.movementY*.002,-.85,.6);}else if(inspect&&e.buttons===1)portraitYaw-=e.movementX*.008;});
-  addEventListener('keydown',e=>{if(!state.locked)return;keys.add(e.code);if(e.code==='Space'&&!e.repeat)player.jumpBuffer=.15;if(e.code==='KeyR'&&!e.repeat)reset();if(e.code==='KeyF'&&!e.repeat)pressed.dodge=true;if(runeFight()&&!e.repeat&&spellKey(e.code))pendingRune=spellKey(e.code);if(e.code==='KeyX'&&!e.repeat){if(reveal.active)reveal.close();else pressed.sheathe=true;}if(e.code==='KeyJ'&&!e.repeat)pressed.attack=true;if(e.code==='KeyG'&&!e.repeat)pressed.chaos=true;if(e.code==='Enter'&&!e.repeat){arena.skip();gatehall.skip();reveal.skip();}if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();});
+  addEventListener('keydown',e=>{if(!state.locked)return;keys.add(e.code);if(e.code==='Space'&&!e.repeat)player.jumpBuffer=.15;if(e.code==='KeyR'&&!e.repeat)reset();if(e.code==='KeyF'&&!e.repeat)pressed.dodge=true;if(runeFight()&&!e.repeat&&spellKey(e.code))pendingRune=spellKey(e.code);if(e.code==='KeyX'&&!e.repeat){if(reveal.active)reveal.close();else pressed.sheathe=true;}if(e.code==='KeyJ'&&!e.repeat)pressed.attack=true;if(e.code==='KeyG'&&!e.repeat)pressed.chaos=true;if(e.code==='Enter'&&!e.repeat){arena.skip();gatehall.skip();finale.skip();reveal.skip();}if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();});
   addEventListener('keyup',e=>keys.delete(e.code));
   const resize=()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();};addEventListener('resize',resize);resize();
   function combatInput(){
@@ -178,7 +186,7 @@ async function start(){
       moveX:state.locked?(-sin*f+cos*sd)/len:0,moveZ:state.locked?(-cos*f-sin*sd)/len:0,sprinting:keys.has('ShiftLeft')||keys.has('ShiftRight')};
     pressed.attack=pressed.dodge=pressed.sheathe=false;return input;
   }
-  window.travelerLab={scene,renderer,camera,player,state,keys,movement,avatar,reset,ground,stepper,renderPosition,surfaces,yard,pressed,pointerButtons,grapple,anchorPoints,arena,gatehall,get airStrike(){return airStrike;},get combat(){return combat;},get combatState(){return combatState;},
+  window.travelerLab={scene,renderer,camera,player,state,keys,movement,avatar,reset,ground,stepper,renderPosition,surfaces,yard,pressed,pointerButtons,grapple,anchorPoints,arena,gatehall,finale,get airStrike(){return airStrike;},get combat(){return combat;},get combatState(){return combatState;},
     inspect:()=>{inspect=true;document.exitPointerLock();},explore:()=>{inspect=false;},portrait:(yaw,distance=4.2,height=.05,aim=.8)=>{inspect=true;portraitYaw=yaw;portraitDistance=distance;portraitHeight=height;portraitAim=aim;}};
   let last=performance.now(),frameCount=0,frameTime=0,groundRefresh=0;
   function frame(now){
@@ -188,28 +196,32 @@ async function start(){
       previous.copy(player.position);groundTime+=step;
       const input=combatInput();
       const arenaIo={player:player.position,feet:player.position.y-2.05,grounded:player.grounded,chaosPress:pressed.chaos,attackPress:input.attack,
-        invulnerable:Boolean(combatState?.invulnerable),swordHit:combatState?.hit||null,cast:spellArena()&&!spellArena().cinematic?takeCast():null,hurt:(from,o)=>combat?combat.hurt(from,player.position,o):'hit',
+        immortal:Boolean(window.travelerLab?.immortal),invulnerable:Boolean(combatState?.invulnerable),swordHit:combatState?.hit||null,cast:spellArena()&&!spellArena().cinematic?takeCast():null,hurt:(from,o)=>combat?combat.hurt(from,player.position,o):'hit',
         push:from=>{const dx=player.position.x-from.x,dz=player.position.z-from.z,d=Math.hypot(dx,dz)||1;player.position.x+=dx/d*1.1;player.position.z+=dz/d*1.1;},
-        onDown:()=>{movement.teleport({...(gatehall.active?gatehall.entry:arena.entry),yaw:0});grapple.reset();combat?.reset();},onImpact:heavy=>{hitstop=heavy?.09:.05;},onAirStrike:at=>{startAirStrike(at);hitstop=.13;}};
+        teleport:spot=>{movement.teleport({...spot});grapple.reset();previous.copy(player.position);},
+        onDown:spot=>{movement.teleport({...(finale.active?spot||finale.respawn:gatehall.active?gatehall.entry:arena.entry),yaw:0});grapple.reset();combat?.reset();},onImpact:heavy=>{hitstop=heavy?.09:.05;},onAirStrike:at=>{startAirStrike(at);hitstop=.13;}};
       pressed.chaos=false;
       if(reveal.active){player.velocity.x=player.velocity.z=0;combatState=null;return;} // the grimoire scene: the traveller holds still
-      if(arena.cinematic||gatehall.cinematic){player.velocity.x=player.velocity.z=0;combatState=null;arena.step(step,arenaIo);gatehall.step(step,arenaIo);return;} // cutscene: the traveller waits
+      state.cinematic=finale.cinematic;if(finale.cinematic){const h=finale.heroPose(player.position);state.cinematicYaw=h?.facing;}
+      if(arena.cinematic||gatehall.cinematic||finale.cinematic){player.velocity.x=player.velocity.z=0;combatState=null;arena.step(step,arenaIo);gatehall.step(step,arenaIo);finale.step(step,arenaIo);return;} // cutscene: the traveller waits
       const lunging=stepAirStrike(step);
       const hook=lunging?{owns:true}:grapple.update(step,{hold:state.locked&&keys.has('KeyQ')&&!airStrike,jump:player.jumpBuffer>0,moveX:input.moveX,moveZ:input.moveZ,look:{x:-Math.sin(state.yaw),z:-Math.cos(state.yaw)}},player,surfaceAt);
-      if(combat){combatState=combat.update(step,input,{grounded:player.grounded,speed:Math.hypot(player.velocity.x,player.velocity.z),yaw:state.yaw,heading:avatar.heading,position:player.position,targets:arena.active?arena.targets:gatehall.active?gatehall.targets:yard.targets});}
-      if(!hook.owns)movement.update(step);
+      if(combat){combatState=combat.update(step,input,{grounded:player.grounded,speed:Math.hypot(player.velocity.x,player.velocity.z),yaw:state.yaw,heading:avatar.heading,position:player.position,targets:finale.active?finale.targets:arena.active?arena.targets:gatehall.active?gatehall.targets:yard.targets});}
+      if(finale.bound){player.velocity.x=player.velocity.z=0;} // Veyr's chains hold the traveller
+      else if(!hook.owns)movement.update(step);
       if(player.grounded&&crossing.some(c=>Math.abs(player.position.x-c.x)<c.width/2&&Math.abs(player.position.z-c.z)<c.depth/2))crossingCheckpoint=crossing.find(c=>Math.abs(player.position.x-c.x)<c.width/2&&Math.abs(player.position.z-c.z)<c.depth/2);
       if(combat)yard.step(step,{player,combat,combatState,toast});
       practiceOn=!arena.active&&!gatehall.active&&practice.contains(player.position);
       if(practiceOn&&state.locked){arenaIo.invulnerable=Boolean(combatState?.invulnerable);practice.step(step,arenaIo);}
-      if((arena.active||gatehall.active)&&state.locked){arenaIo.swordHit=combatState?.hit||null;arenaIo.invulnerable=Boolean(combatState?.invulnerable);arena.step(step,arenaIo);gatehall.step(step,arenaIo);}
+      if((arena.active||gatehall.active||finale.active)&&state.locked){arenaIo.swordHit=combatState?.hit||null;arenaIo.invulnerable=Boolean(combatState?.invulnerable);arena.step(step,arenaIo);gatehall.step(step,arenaIo);finale.step(step,arenaIo);}
     });
     renderPosition.lerpVectors(previous,player.position,alpha);
     if(inspect){const at=galleryTarget||renderPosition;portraitYaw+=dt*.07;camera.position.set(at.x+Math.sin(portraitYaw)*portraitDistance,at.y+portraitHeight,at.z+Math.cos(portraitYaw)*portraitDistance);camera.lookAt(at.x,at.y-portraitAim,at.z);}
-    else if(!reveal.shot(camera,dt)&&!arena.shot(camera,dt,renderPlayer)&&gatehall.shot(camera,dt,renderPlayer)===null){view.update(dt);arena.applyShake(camera,dt);gatehall.applyShake(camera,dt);}
+    else if(!reveal.shot(camera,dt)&&!arena.shot(camera,dt,renderPlayer)&&gatehall.shot(camera,dt,renderPlayer)===null&&finale.shot(camera,dt,renderPlayer)===null){view.update(dt);arena.applyShake(camera,dt);gatehall.applyShake(camera,dt);finale.applyShake(camera,dt);}
     gallery.update(dt);reveal.update(dt);for(const x of sigilShow)x.s.userData.tick(dt);
     if(shake>0){camera.position.x+=(Math.random()-.5)*shake;camera.position.y+=(Math.random()-.5)*shake;shake=Math.max(0,shake-dt*.9);}
-    yard.render(dt);arena.render(dt,now,{camera,grapple,player:renderPlayer});gatehall.render(dt,now,{camera,player:renderPlayer});practice.render(dt,now,renderPlayer);
+    yard.render(dt);arena.render(dt,now,{camera,grapple,player:renderPlayer});gatehall.render(dt,now,{camera,player:renderPlayer});practice.render(dt,now,renderPlayer);finale.render(dt,now,{camera,player:renderPlayer});
+    if(avatar.loaded&&finale.voidForm!==voidShown){voidShown=finale.voidForm;avatar.setSwordModel(voidShown?createVoidBlade():createSigilBlade());}
     castPose=Math.max(0,castPose-dt);
     {const f=gatehall.forgeShow;avatar.showSword(f.sword,f.sheath);} // in the Gatehall the blade does not exist until it is forged
     const bar=runeFight()?(runic()?'morcant':'sile'):'';
@@ -218,8 +230,8 @@ async function start(){
     if(castPose>0)state.swarmGesture='push';
     const castAt=reveal.active?null:castPose>0?castPoint:keys.has('KeyE')?new T.Vector3(player.position.x,player.position.y,player.position.z-8):null;
     // During an air strike the avatar plays the real slash clip (with its trail) at the lunge's pace.
-    const shown=airStrike?{clip:'slash1',time:Math.min(.42,.08+airStrike.t*.95),facing:airStrike.facing,drawn:true,trail:airStrike.t<.38}:runic()&&combatState?{...combatState,drawn:false}:combatState; // runes, not the blade
-    avatar.update(simDt,inspect?4.2:camera.position.distanceTo(renderPosition),castAt,shown,{anchor:grapple.anchor,reach:grapple.reach,phase:grapple.phase,flip:grapple.flip});
+    const shown=finale.cinematic?finale.heroPose(renderPosition):airStrike?{clip:'slash1',time:Math.min(.42,.08+airStrike.t*.95),facing:airStrike.facing,drawn:true,trail:airStrike.t<.38}:runic()&&combatState?{...combatState,drawn:false}:combatState; // runes, not the blade
+    avatar.update(simDt*finale.timeScale,inspect?4.2:camera.position.distanceTo(renderPosition),castAt,shown,{anchor:grapple.anchor,reach:grapple.reach,phase:grapple.phase,flip:grapple.flip});
     anchorMeshes.forEach((m,i)=>{const lit=anchorPoints[i]===grapple.target,hooked=anchorPoints[i]===grapple.anchor;m.rotation.y+=dt*(lit?3:.6);m.material.emissiveIntensity+=((hooked?2.2:lit?1.4+.4*Math.sin(now*.012):.5)-m.material.emissiveIntensity)*Math.min(1,dt*10);});
     groundRefresh+=dt;
     if(groundRefresh>.1&&(living||groundDirty)){groundRefresh=0;groundDirty=false;for(let i=0;i<groundPositions.count;i++){const x=groundPositions.getX(i),z=groundPositions.getZ(i);if(Math.hypot(x+12,z-8)<7)groundPositions.setY(i,ground(x,z));}groundPositions.needsUpdate=true;groundGeometry.computeVertexNormals();}
