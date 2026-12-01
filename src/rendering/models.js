@@ -37,6 +37,7 @@ export async function loadModelAsset(url) {
     resolveURL: (uri, path) => new URL(uri, new URL(path || '', document.baseURI)).href,
     nextFrame: () => new Promise(resolve => requestAnimationFrame(resolve)),
     prepareTexture: prepareKitTexture,
+    concurrency: 8, // LOAD_TIMES.md: ~1.3 s faster cold, ~1.5 s faster warm than 4 at 40 ms RTT; still bounded for the Diamond crash fix
   });
   const gltf = await assets.load(url);
   const model = cloneSkinned(gltf.scene);
