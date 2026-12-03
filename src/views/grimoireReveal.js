@@ -81,6 +81,9 @@ function createVoidMaterial() {
 export function createGrimoireReveal({ scene, doc = document }) {
   const T = THREE, root = new T.Group(); root.visible = false; scene.add(root);
   const fx = new T.Group(); scene.add(fx); // world-space effects: motes, the seating pulse, the flying source
+  // The game's fog cull measures bounds once, with the book parked at the origin (beside the shrine), and would hide
+  // it anywhere far from there: Spade, Stormleaf Scar... Opt both groups out.
+  root.userData.noFogCull = fx.userData.noFogCull = true;
   const bookApi = createGrimoireBook(), { group: book, right, leftPage, rightPage, sockets, coverArt } = bookApi; root.add(book);
   // Turning leaves: each has a front (a right-hand page) and a back (the next spread's left-hand page).
   // One bendable sheet per leaf (hinged at the spine): its front face and its back face share the geometry, so the

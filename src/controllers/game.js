@@ -354,14 +354,21 @@ export function startGame(ui, { testStartId = null, playtest = null } = {}) {
   bosses = createBossFights({ scene, camera, state, keys, pointerButtons, player, movement, character, viewCamera,
     kamui: { pulse: (...args) => kamui.pulse(...args) }, // the warp in and out (kamui is made further down)
     platforms, colliders: shrine.colliders, obstacles: arenaObstacles, surfaceAt, toast, mana,
-    // Before each boss, once per browser: offer the Tutorial Lab. The world holds still meanwhile (cinematic).
+    // Before each boss (once per boss per session, bossFights' `cleared`): offer the Tutorial Lab, since the attacks
+    // are new. The world holds still meanwhile (cinematic). Practice opens the lab; either way the fight follows.
     beforeFight: kind => {
-      const key = `dreamscape.practiced.${kind}`;
-      try { if (new URLSearchParams(location.search).has('scene') || localStorage.getItem(key)) return null; localStorage.setItem(key, '1'); } catch { return null; }
+      if (new URLSearchParams(location.search).has('scene')) return null; // developer jumps go straight in
       state.cinematic = true; document.exitPointerLock?.();
       return askPractice(kind === 'sile' ? 'Sile the Harvester' : kind === 'finale' ? 'the Triad and the Hollow Crown' : 'Morcant the Gatekeeper')
         .then(practice => { playtest?.note('boss-prompt', { boss: kind, practice }); return practice ? openLab() : null; })
-        .finally(() => { state.cinematic = false; state.awaitResume = true; });
+        .finally(() => {
+          state.cinematic = false; state.awaitResume = true;
+          // The fight starts only with the mouse captured (bosses.observe waits on state.locked). Recapture it now,
+          // inside the Fight now click; if the browser refuses (e.g. back from the lab), show "click to resume".
+          const hint = () => { if (document.pointerLockElement !== renderer.domElement) document.querySelector('#resumeHint')?.classList.add('on'); };
+          try { renderer.domElement.requestPointerLock()?.catch?.(hint); } catch { hint(); }
+          setTimeout(hint, 400); // some browsers neither throw nor reject, they just stay unlocked
+        });
     } });
   encounters = createEncounters({ scene, camera, renderer, world, state, keys, player, quest, shrine, companion,
     // E at a Sky Garden gateway travels instead of petting.

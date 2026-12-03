@@ -190,6 +190,7 @@ const CARD_SUIT = { // suit and colour as on the loading screen's grimoire seals
   mark: [['♣', '#b8dc87'], ['♥', '#81d7d0'], ['♦', '#edc374'], ['♠', '#b39add']],
   severing: [['♣', '#b8dc87']], heartPast: [['♥', '#81d7d0']], chainOrder: [['♦', '#edc374']],
 };
+const KINGDOM_SUIT = { CLOVER: CARD_SUIT.severing[0], HEART: CARD_SUIT.heartPast[0], DIAMOND: CARD_SUIT.chainOrder[0], SPADE: CARD_SUIT.mark[3] };
 // flashbacks: { severing: createSeveringFlashback(...) }; a shot naming one runs it (begin/update/end).
 // groundAt(x, z): terrain height, for shots placed on the hub's ground (the Ember Hound memory).
 export function createCloverScenes({ camera, state, keys, campaign, canvas, heart = null, flashbacks = {}, groundAt = () => 0 }) {
@@ -199,12 +200,13 @@ export function createCloverScenes({ camera, state, keys, campaign, canvas, hear
   overlay.hidden = true;
   overlay.setAttribute('aria-label', 'Clover story scene');
   overlay.innerHTML = `<div class="scene-veil"></div><div class="scene-top"><span class="scene-title">THE LIVING ROAD</span><span>SPACE · FASTER &nbsp; X · SKIP</span></div>
-    <div class="scene-dialogue"><p class="scene-chapter">III · THE CLOVER KINGDOM</p><p class="scene-speaker"></p><p class="scene-line" aria-live="polite" aria-atomic="true"></p></div>
+    <div class="scene-dialogue"><p class="scene-suit" aria-hidden="true"></p><p class="scene-chapter">III · THE CLOVER KINGDOM</p><p class="scene-speaker"></p><p class="scene-line" aria-live="polite" aria-atomic="true"></p></div>
     <div class="scene-card" aria-live="polite"><p class="card-suit"></p><p class="card-kicker"></p><h2 class="card-title"></h2></div>`;
   document.body.appendChild(overlay);
   const chapter = overlay.querySelector('.scene-chapter'), title = overlay.querySelector('.scene-title'), veil = overlay.querySelector('.scene-veil'), speaker = overlay.querySelector('.scene-speaker'), line = overlay.querySelector('.scene-line');
   const savedPosition = new THREE.Vector3(), savedRotation = new THREE.Quaternion(), look = new THREE.Vector3();
   const card = overlay.querySelector('.scene-card');
+  const suit = overlay.querySelector('.scene-suit');
   let shot = null, time = -1, shown = -1, cardLeft = 0;
   const queue = [], pace = createPace();
 
@@ -275,6 +277,10 @@ export function createCloverScenes({ camera, state, keys, campaign, canvas, hear
       state.cinematic = true; keys.clear();
       title.textContent = shot.title ?? 'THE LIVING ROAD'; chapter.textContent = shot.chapter ?? 'III · THE CLOVER KINGDOM'; overlay.classList.toggle('memory', Boolean(shot.flashback));
       flashbacks[shot.flashback]?.begin();
+      // The kingdom's suit over the story text for the whole scene: a flashback's own suits, else the chapter's kingdom.
+      const kingdom = Object.entries(KINGDOM_SUIT).find(([name]) => (shot.chapter ?? 'III · THE CLOVER KINGDOM').includes(name))?.[1];
+      const suits = CARD_SUIT[shot.flashback] ?? (kingdom ? [kingdom] : []);
+      suit.innerHTML = suits.map(([s, c]) => `<span style="color:${c}">${s}</span>`).join(''); suit.hidden = !suits.length;
       if (shot.flashback) { // the title card: 'A MEMORY · THE SEVERING' -> a small kicker over a big title
         const [kicker, name] = shot.title.includes(' · ') ? shot.title.split(' · ') : ['', shot.title];
         card.querySelector('.card-suit').innerHTML = (CARD_SUIT[shot.flashback] ?? []).map(([s, c]) => `<span style="color:${c}">${s}</span>`).join('');

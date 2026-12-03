@@ -13,6 +13,7 @@
 //    blade cuts any binding on you at once.
 // Phases: intro (cin) -> ward -> monologue (cin, where his chains came from) -> chainShot (cin, his signature: chains from five burning portals) -> transform (cin) -> hollow -> clashShot (cin) -> calm -> ending (cin) -> done.
 import { createSpellBook } from './refraction.js';
+import { createLineHold, nextAt } from './linePace.js';
 export const VEYR_FIGHT = {
   intro: 9, hp: 100,
   perch: { dist: 9, height: 5 },
@@ -82,9 +83,10 @@ export function createVeyrFight({ center, floor, hollowFloor = floor - 30, rando
   let hp, playerHp, charge, chaos, chaosT, real, broken, tethers, glyphs, lances, thralls, sweep, blade, openT, attackT, attackN, lastSwing, subtitle, subT;
   let veyr, descendT, heroAt, voidForm, platformBroken, crownBroken, feed, boundT, stillT, revealT, lastP, freed;
   const emit = (type, extra = {}) => events.push({ type, ...extra });
-  const say = id => { const [who, text] = LINES[id]; subtitle = { who, text }; subT = 4.5; emit('line', { who, text }); };
+  const say = id => { const [who, text] = LINES[id]; subtitle = { who, text }; subT = 4.5; hold.said(text); emit('line', { who, text }); };
+  const hold = createLineHold(); // the cutscenes wait for each spoken line (linePace.js; LINE_AT below)
   function reset() {
-    book.reset(); hp = V.hp; playerHp = 100; charge = 1; chaos = false; chaosT = 0;
+    book.reset(); hold.reset(); hp = V.hp; playerHp = 100; charge = 1; chaos = false; chaosT = 0;
     real = fragmentAt.map(() => (random() < .5 ? 0 : 1)); broken = anchorAt.map(() => false); tethers = tetherAt.map(() => V.tether.hits);
     glyphs = []; lances = []; thralls = []; sweep = null; blade = null; openT = 0; attackT = 2; attackN = 0; lastSwing = -1; subtitle = null; subT = 0;
     veyr = { ...perch, yaw: 0, pose: 'idle' }; descendT = -1; heroAt = null; voidForm = false; platformBroken = false; crownBroken = false; feed = 0;
@@ -270,6 +272,8 @@ export function createVeyrFight({ center, floor, hollowFloor = floor - 30, rando
     ending: () => { voidForm = false; chaos = false; go('done'); emit('done'); },
   };
   const LENGTH = { intro: V.intro, monologue: V.monologue, chainShot: CHAIN_END, transform: V.transform, clashShot: V.clash, ending: V.ending };
+  // When each cutscene speaks (stepCinematic's say cues): the clock holds before these, and before the end, for the voice.
+  const LINE_AT = { intro: [1.2], monologue: [.3, 4.6, 9.4], transform: [V.rise.line], clashShot: [V.fate.turn + .6, V.fate.crumble], ending: [5, 7] };
   function stepCinematic(prev) {
     const cross = m => prev < m && time >= m;
     if (phase === 'intro') { if (cross(.1)) emit('rumble'); if (cross(1.2)) say('intro'); }
@@ -325,7 +329,8 @@ export function createVeyrFight({ center, floor, hollowFloor = floor - 30, rando
     /** io: { player, feet, grounded, chaosPress, invulnerable, swordHit, cast, hurt(from, o), onDown(spot) } */
     update(dt, io) {
       if (!active) return snapshot();
-      const prev = time; time += dt; if ((subT -= dt) <= 0) subtitle = null;
+      const prev = time; time += cinematicPhase() ? hold.step(dt, time, nextAt(LINE_AT[phase], time, LENGTH[phase]), io.speaking) : dt;
+      if ((subT -= dt) <= 0 && !io.speaking) subtitle = null; // stays while its voice plays
       if (chaos && phase !== 'calm' && (chaosT -= dt) <= 0) { chaos = false; emit('calm'); }
       if (cinematicPhase()) stepCinematic(prev);
       else if (phase === 'ward') stepWard(dt, io);

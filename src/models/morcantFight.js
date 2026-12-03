@@ -11,6 +11,8 @@
 //   earth STONE WALL   Q    wall: stops the bone lane, spears and spiders (your own fire passes)
 // Mana is Sile's rule: a ward catch, a roll through an attack, a gale kill or a wall stop gives one charge;
 // G spends one for Chaos (spells hit twice as hard) until you calm or are hit.
+import { createLineHold, nextAt } from './linePace.js';
+
 export const MORCANT_FIGHT = {
   hp: 120, sealAt: 60, playerHp: 100, maxCharge: 3, retryCharge: 1,
   speed: 2.4, keep: 6, rest: 1.1, restSealed: 1.6,
@@ -76,7 +78,9 @@ export function createMorcantFight({ center, floor = 0, radius = 16, pylons = []
   const pillars = pylons.map(p => ({ x: p.x, z: p.z, hp: F.pillar.hp }));
   let events = [];
   const emit = (type, data = {}) => events.push({ type, ...data });
-  const speak = (who, text, key, seconds) => { subtitle = { who, text, until: time + seconds, phase }; emit('line', { who, text, key }); };
+  const speak = (who, text, key, seconds) => { subtitle = { who, text, until: time + seconds, phase }; hold.said(text); emit('line', { who, text, key }); };
+  // The cutscenes wait for each spoken line (linePace.js): his lines, and the end where the fight or the exit begins.
+  const hold = createLineHold(), LINE_AT = { intro: [6.5, 10.1], ending: [3.2, 6.6, 15.2] };
   const say = (key, seconds = 3) => { const [who, text] = LINES[key]; speak(who, text, key, seconds); };
   // A taunt, if he is free to talk: in a fight, nothing else on screen, not too soon after the last.
   function taunt(kind) {
@@ -305,7 +309,7 @@ export function createMorcantFight({ center, floor = 0, radius = 16, pylons = []
     /** startCharge: the charges the traveller's mana bar brings in (bossFights.js caps it at one). */
     start(startCharge = 0) {
       phase = 'intro'; time = 0; hp = F.hp; playerHp = F.playerHp; charge = Math.min(F.maxCharge, startCharge); chaos = false; order = 0;
-      shield = false; exposed = false; exposeLeft = 0; cracked = false; subtitle = null; riseFrom = null; tauntIn = 0; tauntTurn = 0; clearAttacks();
+      shield = false; exposed = false; exposeLeft = 0; cracked = false; subtitle = null; riseFrom = null; tauntIn = 0; tauntTurn = 0; clearAttacks(); hold.reset();
       spiders = []; lances = []; walls = []; ward = 0; gale = null; cooldown = { wind: 0, flame: 0, tide: 0, earth: 0 };
       pillars.forEach(c => { c.hp = F.pillar.hp; });
       Object.assign(morcant, { x: behind.x, y: floor, z: behind.z, yaw: 0 }); events = []; emit('gateOpen');
@@ -321,11 +325,11 @@ export function createMorcantFight({ center, floor = 0, radius = 16, pylons = []
      */
     update(dt, io) {
       if (phase === 'idle' || phase === 'done') return this.snapshot();
-      const before = time; time += dt;
+      const before = time; time += phase === 'intro' || phase === 'ending' ? hold.step(dt, time, nextAt(LINE_AT[phase], time, F[phase]), io.speaking) : dt;
       const cue = at => before < at && time >= at;
       const p = io.player;
       flinch = Math.max(0, flinch - dt);
-      if (subtitle && time > subtitle.until && subtitle.phase === phase) subtitle = null;
+      if (subtitle && time > subtitle.until && subtitle.phase === phase && !io.speaking) subtitle = null; // stays while its voice plays
       tauntIn = Math.max(0, tauntIn - dt);
       const face = () => Math.atan2(p.x - morcant.x, p.z - morcant.z);
 

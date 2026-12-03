@@ -7,6 +7,7 @@
 //  - Morcant's supply: a Stone Wall across his stolen current frees the water spirit, which bares his seal: strike it.
 // Phases: mIntro (cin) -> morcant -> mKneel (cin) -> duo -> claim (cin) -> done.
 import { createSpellBook } from './refraction.js';
+import { createLineHold, nextAt } from './linePace.js';
 export const REMATCH = {
   playerHp: 100, startCharge: 1, maxCharge: 3, chaos: { base: 5, per: 2 },
   mIntro: 9, mKneel: 6.5, claim: 11.5,
@@ -39,9 +40,10 @@ export function createTriadRematch({ center, floor, random = Math.random }) {
   let playerHp, charge, chaos, chaosT, morcant, mHp, supports, gates, spears, rush, attackT, rushT, lastSwing, stillT, lastP;
   let inverted, sile, sileOpen, lanes, sweep, combo, shards, revealT, siphonCut, current, spirit, sealOpen, sealCut, gateK, thread;
   const emit = (type, extra = {}) => events.push({ type, ...extra });
-  const say = id => { const [who, text] = LINES[id]; subtitle = { who, text }; subT = 4; emit('line', { who, text }); };
+  const say = id => { const [who, text] = LINES[id]; subtitle = { who, text }; subT = 4; hold.said(text); emit('line', { who, text }); };
+  const hold = createLineHold(); // the cutscenes wait for each spoken line (linePace.js; LINE_AT below)
   function reset() {
-    book.reset(); playerHp = R.playerHp; charge = R.startCharge; chaos = false; chaosT = 0; subtitle = null; subT = 0;
+    book.reset(); hold.reset(); playerHp = R.playerHp; charge = R.startCharge; chaos = false; chaosT = 0; subtitle = null; subT = 0;
     morcant = { ...gateAt, yaw: Math.PI / 2, pose: 'hidden', shown: false }; mHp = R.morcant.hp; supports = supportAt.map(() => R.morcant.supportHp);
     gates = []; spears = []; rush = null; attackT = 2.5; rushT = R.morcant.rushEvery; lastSwing = -1; stillT = 0; lastP = null;
     sile = { ...gateAt, y: floor + 1, yaw: Math.PI / 2, a: -Math.PI / 2, pose: 'hidden', shown: false }; sileOpen = 0;
@@ -223,6 +225,7 @@ export function createTriadRematch({ center, floor, random = Math.random }) {
     if (siphonCut && sealCut) { lanes = []; sweep = null; chaos = false; go('claim'); say('mine'); }
   }
   const LENGTH = { mIntro: R.mIntro, mKneel: R.mKneel, claim: R.claim };
+  const LINE_AT = { mIntro: [5.4], mKneel: [3.8], claim: [3.6] }; // stepCinematic's say cues: the clock holds before these, and the end, for the voice
   const ENDS = {
     mIntro: () => { morcant = { ...mHome, yaw: 0, pose: 'idle', shown: true }; gateK = 1; go('morcant'); emit('fight', { who: 'morcant' }); },
     mKneel: () => { morcant = { ...mHome, yaw: 0, pose: 'idle', shown: true }; sile.shown = true; sile.a = -Math.PI / 2; thread = 0; go('duo'); emit('throwLand', { spot: { ...throwTo, top: floor, yaw: Math.PI } }); emit('fight', { who: 'duo' }); },
@@ -277,7 +280,8 @@ export function createTriadRematch({ center, floor, random = Math.random }) {
     snapshot,
     update(dt, io) {
       if (!active) return snapshot();
-      const prev = time; time += dt; if ((subT -= dt) <= 0) subtitle = null;
+      const prev = time; time += cinematic() ? hold.step(dt, time, nextAt(LINE_AT[phase], time, LENGTH[phase]), io.speaking) : dt;
+      if ((subT -= dt) <= 0 && !io.speaking) subtitle = null; // stays while its voice plays
       if (chaos && (chaosT -= dt) <= 0) { chaos = false; emit('calm'); }
       if (cinematic()) stepCinematic(prev, io);
       else if (phase === 'morcant') stepMorcant(dt, io);

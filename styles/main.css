@@ -24,6 +24,8 @@
 :is(#houndScene,#doorScene,#cloverScene) .scene-speaker { margin:0 0 8px; color:#f2bc72; font:10px 'DM Mono',monospace; letter-spacing:.2em; }
 :is(#houndScene,#doorScene,#cloverScene) .scene-line { margin:0 0 16px; font:400 clamp(20px,2.3vw,30px)/1.45 Georgia,serif; }
 :is(#houndScene,#doorScene,#cloverScene) [data-scene-next] span { margin-left:12px; }
+#cloverScene .scene-suit { display:flex; justify-content:center; gap:.35em; margin:0 0 10px; font:400 clamp(26px,3vw,38px)/1 Georgia,serif; text-shadow:0 0 18px currentColor, 0 2px 10px #000; }
+#cloverScene .scene-suit[hidden] { display:none; }
 #cloverScene .scene-card { position:absolute; inset:0; display:none; place-content:center; justify-items:center; gap:10px; padding:0 16px; text-align:center; pointer-events:none; }
 #cloverScene.carding .scene-card { display:grid; }
 #cloverScene.carding :is(.scene-top,.scene-dialogue) { visibility:hidden; }

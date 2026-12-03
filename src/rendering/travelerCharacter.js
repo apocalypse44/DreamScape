@@ -25,8 +25,10 @@ export function createTravelerCharacter({ scene, state, player, surfaceAt, terra
   let castWeight = 0, castTime = 0, chest = null;
   // Tide Hook rope: the left hand throws the line (the sword stays in the right), the right arm trails,
   // the body hangs along the rope, and letting go spins one somersault.
-  const rope = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, 1, 5).translate(0, .5, 0), new THREE.MeshBasicMaterial({ color: 0xc8fbff, toneMapped: false }));
-  rope.visible = false; rope.frustumCulled = false; scene.add(rope);
+  // The line is the hook's own cord (rendering/tideHook.js): tan hemp, braided, with one teal tide-thread.
+  const { map: ropeMap, glow: ropeGlow } = braidTextures();
+  const rope = new THREE.Mesh(new THREE.CylinderGeometry(.024, .024, 1, 8, 1, true).translate(0, .5, 0), new THREE.MeshStandardMaterial({ map: ropeMap, roughness: .85, emissive: 0xffffff, emissiveMap: ropeGlow, emissiveIntensity: .9 }));
+  rope.visible = false; rope.frustumCulled = false; rope.userData.noFogCull = true; scene.add(rope);
   const ropeEnd = new THREE.Vector3(), ropeAnchor = new THREE.Vector3(), back = new THREE.Vector3(), palm = new THREE.Vector3(), knuckleDir = new THREE.Vector3(), axis = new THREE.Vector3();
   let ropeWeight = 0, shoulderRest = null; // the hook shoulder in the body's rest frame, measured at load
   const waist = new THREE.Vector3(0, 1.1, 0), hang = new THREE.Quaternion(), hangGoal = new THREE.Quaternion(), pitch = new THREE.Quaternion(), roll = new THREE.Quaternion(), from = new THREE.Vector3();
@@ -74,6 +76,7 @@ export function createTravelerCharacter({ scene, state, player, surfaceAt, terra
     ropeEnd.lerpVectors(wrist, ropeAnchor, hook.reach);
     aim.subVectors(ropeEnd, wrist); const length = aim.length();
     rope.position.copy(wrist); rope.scale.set(1, Math.max(.001, length), 1); rope.quaternion.setFromUnitVectors(up, aim.divideScalar(length || 1));
+    ropeMap.repeat.set(1, Math.max(1, length * 9)); ropeGlow.repeat.copy(ropeMap.repeat); // the braid keeps its pitch however far the line reaches
   }
   function aimBone(bone, from, to, goal, weight) { turn.setFromUnitVectors(to.sub(from).normalize(), goal); rotate(bone, turn.slerp(rotation.identity(), 1 - weight)); }
   function castArms(dt, castAt, gesture) {
@@ -327,4 +330,22 @@ function createTrail(scene, length = 14) {
     fade(dt) { if (!count) return; strength *= Math.exp(-14 * dt); if (strength < .02) count = 0; refresh(); },
     clear() { count = 0; strength = 0; refresh(); },
   };
+}
+
+// The Tide Hook's line: three tan hemp strands twisted round each other (diagonal bands with dark grooves), one of
+// them a teal tide-thread. map: the colour; glow: only the teal thread, so it shines faintly against dark water.
+function braidTextures() {
+  const size = 64, paint = glowOnly => {
+    const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d');
+    g.fillStyle = glowOnly ? '#000' : '#b59468'; g.fillRect(0, 0, size, size);
+    const band = size / 3;
+    for (let i = -3; i < 6; i++) { // strands lean 45°, so the tile wraps seamlessly both ways
+      const strand = ((i % 3) + 3) % 3;
+      g.beginPath(); g.moveTo(i * band, size); g.lineTo(i * band + band, size); g.lineTo(i * band + band + size, 0); g.lineTo(i * band + size, 0); g.closePath();
+      g.fillStyle = glowOnly ? (strand === 0 ? '#2ab8c4' : '#000') : ['#3f9ea6', '#c4a679', '#a88758'][strand]; g.fill();
+      if (!glowOnly) { g.strokeStyle = 'rgba(60,38,18,.75)'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(i * band, size); g.lineTo(i * band + size, 0); g.stroke(); }
+    }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
+  };
+  return { map: paint(false), glow: paint(true) };
 }

@@ -37,6 +37,9 @@ export function createFogCull(scene, camera) {
   }
 
   function collect(node, depth, out) {
+    // Hidden when measured (the hook rope, the grimoire reveal, a flashback's set): parked at the origin until it
+    // shows up anywhere in the world, so its bounds would be stale and it would vanish far from the spawn. Never cull.
+    if (node.userData.noFogCull || !node.visible) return;
     const pinned = measure(node);
     const big = (node.userData.fogSphere?.radius ?? 0) > SPLIT_RADIUS;
     if ((pinned || big) && depth < MAX_DEPTH && node.children.length) {

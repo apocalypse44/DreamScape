@@ -9,6 +9,7 @@
 // Spells (GRIMOIRE_SPELLS_PLAN.md): her shield harvests magic. Flame Lance and Gale that reach her are drunk and
 // feed her next blow; only the sigil-blade hurts her. Tide Ward still catches darts and Stone Wall still stops them.
 import { MORCANT_FIGHT, crosses } from './morcantFight.js';
+import { createLineHold, nextAt } from './linePace.js';
 const S = MORCANT_FIGHT.spells;
 export const SILE_FIGHT = {
   hp: 100, skyAt: 60, playerHp: 100, maxCharge: 3, retryCharge: 1,
@@ -60,7 +61,9 @@ export function createSileFight({ center, floor = 0, anchors = [], random = Math
   const inversion = anchors.map(a => ({ x: a.x, z: a.z, progress: 0, inverted: false }));
   let events = [];
   const emit = (type, data = {}) => events.push({ type, ...data });
-  const say = (key, seconds = 3) => { const [who, text] = LINES[key]; subtitle = { who, text, until: time + seconds, phase }; emit('line', { who, text, key }); };
+  const say = (key, seconds = 3) => { const [who, text] = LINES[key]; subtitle = { who, text, until: time + seconds, phase }; hold.said(text); emit('line', { who, text, key }); };
+  // The cutscenes wait for each spoken line (linePace.js): her lines, and the end where the fight or the exit begins.
+  const hold = createLineHold(), LINE_AT = { intro: [6.3, 8.7], ending: [3.4] };
   const gain = () => { charge = Math.min(F.maxCharge, charge + 1); emit('charge', { charge }); };
 
   function save() { checkpoint = { phase, hp, airHits }; }
@@ -208,7 +211,7 @@ export function createSileFight({ center, floor = 0, anchors = [], random = Math
     /** startCharge: the charges the traveller's mana bar brings in (bossFights.js caps it at one). */
     start(startCharge = 0) {
       phase = 'intro'; time = 0; hp = F.hp; playerHp = F.playerHp; charge = Math.min(F.maxCharge, startCharge); chaos = false; order = 0; airHits = 0; lastSwing = -1;
-      shield = true; exposed = false; subtitle = null; firstWave = true; exposeLeft = 0; clearAttacks();
+      shield = true; exposed = false; subtitle = null; firstWave = true; exposeLeft = 0; clearAttacks(); hold.reset();
       walls = []; ward = 0; gale = null; fed = 0; tasted = false; cooldown = { wind: 0, flame: 0, tide: 0, earth: 0 }; inversion.forEach(a => { a.progress = 0; a.inverted = false; });
       Object.assign(sile, { x: cx, y: floor - 14, z: cz - 20, yaw: 0 }); events = []; emit('prism');
     },
@@ -223,11 +226,11 @@ export function createSileFight({ center, floor = 0, anchors = [], random = Math
      */
     update(dt, io) {
       if (phase === 'idle' || phase === 'done') return this.snapshot();
-      const before = time; time += dt;
+      const before = time; time += phase === 'intro' || phase === 'ending' ? hold.step(dt, time, nextAt(LINE_AT[phase], time, F[phase]), io.speaking) : dt;
       const cue = at => before < at && time >= at;
       const p = io.player;
       flinch = Math.max(0, flinch - dt);
-      if (subtitle && time > subtitle.until && subtitle.phase === phase) subtitle = null;
+      if (subtitle && time > subtitle.until && subtitle.phase === phase && !io.speaking) subtitle = null; // stays while its voice plays
 
       if (phase === 'intro') { // the prism turns, Sile rises laughing, lands and speaks
         const rise = ease(clamp01((time - 3) / 3)), glide = ease(clamp01((time - 6) / 2.5));

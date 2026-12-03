@@ -16,6 +16,7 @@ import { createSpellBar } from '../views/spellBar.js';
 import { spellForKey } from '../models/grimoireSpells.js';
 import { createSigilBlade, createSigilSheath } from '../rendering/sigilBlade.js';
 import { MANA } from '../models/mana.js';
+import { voice } from '../views/voice.js';
 
 const POCKET_Y = 1000;
 export const GATEHALL_AT = { x: 4000, z: 0 };
@@ -75,8 +76,7 @@ export function createBossFights({ scene, camera, state, keys, pointerButtons, p
     if (e.code === 'KeyF') pressed.dodge = true;
     else if (e.code === 'KeyG') pressed.chaos = true;
     else if (e.code === 'KeyX') pressed.sheathe = true;
-    else if (e.code === 'KeyJ') pressed.attack = true;
-    else if (e.code === 'Enter') arena.skip();
+    else if (e.code === 'KeyJ') pressed.attack = true; // no skip key: a boss's intro and ending always play their full dialogue and voice
     if (runeFight() && spellKey(e.code)) pendingRune = spellKey(e.code);
   });
   addEventListener('mousedown', e => {
@@ -199,7 +199,8 @@ export function createBossFights({ scene, camera, state, keys, pointerButtons, p
       if (!fighting()) return;
       const step = hitstop > 0 ? 0 : dt; hitstop = Math.max(0, hitstop - dt);
       const input = combatInput();
-      const io = { player: player.position, feet: player.position.y - 2.05, grounded: player.grounded, chaosPress: pressed.chaos, attackPress: input.attack,
+      // speaking: the cutscenes hold for a line still being voiced, and subtitles stay until it ends (models/linePace.js)
+      const io = { speaking: voice.speaking, player: player.position, feet: player.position.y - 2.05, grounded: player.grounded, chaosPress: pressed.chaos, attackPress: input.attack,
         invulnerable: Boolean(combatState?.invulnerable), swordHit: combatState?.hit || null, cast: arena.cinematic || (current === 'finale' && !finale.spellsOn) ? null : takeCast(),
         hurt: (from, o) => combat ? combat.hurt(from, player.position, o) : 'hit',
         push: from => { const dx = player.position.x - from.x, dz = player.position.z - from.z, d = Math.hypot(dx, dz) || 1; player.position.x += dx / d * 1.1; player.position.z += dz / d * 1.1; },
