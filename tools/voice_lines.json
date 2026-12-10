@@ -1048,6 +1048,126 @@
   "file": "assets/voice/grimoire-pages/page5-line.mp3"
  },
  {
+  "id": "morcant",
+  "scene": "finale-rematch",
+  "speaker": "MORCANT",
+  "text": "There will be no second retreat.",
+  "direction": "booming, furious",
+  "file": "assets/voice/finale-rematch/morcant.mp3"
+ },
+ {
+  "id": "sile",
+  "scene": "finale-rematch",
+  "speaker": "SILE",
+  "text": "You started without me?",
+  "direction": "pouting, indignant",
+  "file": "assets/voice/finale-rematch/sile.mp3"
+ },
+ {
+  "id": "mine",
+  "scene": "finale-rematch",
+  "speaker": "SILE",
+  "text": "Veyr… that’s mine.",
+  "direction": "shocked, then furious",
+  "file": "assets/voice/finale-rematch/mine.mp3"
+ },
+ {
+  "id": "share",
+  "scene": "finale-rematch",
+  "speaker": "VEYR",
+  "text": "You were entrusted with a share. I intend to keep it.",
+  "direction": "cold, contemptuous",
+  "file": "assets/voice/finale-rematch/share.mp3"
+ },
+ {
+  "id": "intro",
+  "scene": "finale-veyr",
+  "speaker": "VEYR",
+  "text": "Spade spent centuries in darkness to keep your kingdoms safe. Look at me when you tell me it was fair.",
+  "direction": "cold, bitter, slow",
+  "file": "assets/voice/finale-veyr/intro.mp3"
+ },
+ {
+  "id": "spear",
+  "scene": "finale-veyr",
+  "speaker": "VEYR",
+  "text": "You have carried enough.",
+  "direction": "quiet, almost gentle",
+  "file": "assets/voice/finale-veyr/spear.mp3"
+ },
+ {
+  "id": "bind1",
+  "scene": "finale-veyr",
+  "speaker": "VEYR",
+  "text": "When the Accord drank Spade’s light, I watched my people fade in the dark, one by one. Nothing I loved would stay.",
+  "direction": "grieving, low",
+  "file": "assets/voice/finale-veyr/bind1.mp3"
+ },
+ {
+  "id": "bind2",
+  "scene": "finale-veyr",
+  "speaker": "VEYR",
+  "text": "So I learned to bind. I practised on the ones who ran, until every link held. Each chain is a promise: nothing leaves me again.",
+  "direction": "cold, matter-of-fact",
+  "file": "assets/voice/finale-veyr/bind2.mp3"
+ },
+ {
+  "id": "bind3",
+  "scene": "finale-veyr",
+  "speaker": "VEYR",
+  "text": "Not my people. Not the light. And not you.",
+  "direction": "quiet, menacing",
+  "file": "assets/voice/finale-veyr/bind3.mp3"
+ },
+ {
+  "id": "mine",
+  "scene": "finale-veyr",
+  "speaker": "VEYR",
+  "text": "No… let go. You are mine. You were always mine.",
+  "direction": "desperate, strained",
+  "file": "assets/voice/finale-veyr/mine.mp3"
+ },
+ {
+  "id": "last",
+  "scene": "finale-veyr",
+  "speaker": "VEYR",
+  "text": "Nothing… leaves… me…",
+  "direction": "fading, broken whisper",
+  "file": "assets/voice/finale-veyr/last.mp3"
+ },
+ {
+  "id": "void",
+  "scene": "finale-veyr",
+  "speaker": "YOU",
+  "text": "Your chains held a kingdom in the dark. They won’t hold me.",
+  "direction": "quiet resolve, defiant",
+  "file": "assets/voice/finale-veyr/void.mp3"
+ },
+ {
+  "id": "stop",
+  "scene": "finale-veyr",
+  "speaker": "NERIS",
+  "text": "The Crown is broken. You can stop.",
+  "direction": "gentle, steady",
+  "file": "assets/voice/finale-veyr/stop.mp3"
+ },
+ {
+  "id": "warm",
+  "scene": "finale-veyr",
+  "speaker": "NERIS",
+  "text": "It’s warm.",
+  "direction": "soft, wondering",
+  "file": "assets/voice/finale-veyr/warm.mp3"
+ },
+ {
+  "id": "accord",
+  "scene": "finale-veyr",
+  "speaker": "NARRATOR",
+  "text": "The Fourfold Accord. Renewed by those who returned.",
+  "direction": "reverent, hushed",
+  "file": "assets/voice/finale-veyr/accord.mp3"
+ },
+ {
   "id": "laugh-long",
   "scene": "sile-fight",
   "speaker": "SILE",

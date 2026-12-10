@@ -24,14 +24,17 @@ API = 'https://api.elevenlabs.io/v1'
 # The preview reads the character's own lines; `pad` tops up characters with too few words for a preview.
 CAST = {
   'YOU': {'description': "A young man in his early twenties, the hero of a fantasy adventure. Warm, earnest and grounded, "
-          "with a clear mid-range voice that stays steady under pressure and hardens into quiet resolve. Natural American accent."},
+          "with a clear mid-range voice that stays steady under pressure and hardens into quiet resolve. Natural American accent.",
+          'tags': {'void': 'quiet resolve, defiant'}},
   'NARRATOR': {'description': "An elderly storyteller with a soft, slow, hushed voice, like an ancient place remembering what it saw. "
-               "Warm and grave, unhurried, with gentle pauses. Neutral British accent, close and intimate."},
+               "Warm and grave, unhurried, with gentle pauses. Neutral British accent, close and intimate.",
+               'tags': {'accord': 'reverent, hushed'}},
   'SHRINE KEEPER': {'description': "An elderly woman in her seventies, kind and a little eccentric, with a light, slightly wavering voice "
                     "and a warm smile in it. She speaks gently, with the odd playful pause, like a grandmother who keeps old secrets. "
                     "Neutral British accent, close and intimate."},
   'NERIS': {'description': "A woman in her forties who shelters refugees. Quiet, controlled and serious, a low, clear voice that "
-            "never wastes a word, worn by hard years but steady. Neutral British accent."},
+            "never wastes a word, worn by hard years but steady. Neutral British accent.",
+            'tags': {'stop': 'gentle, steady', 'warm': 'soft, wondering'}},
   'IVEN': {'description': "A man in his fifties, a patient archivist. Deep, gentle, measured voice with a weary grief under it, "
            "like a teacher mourning something he built. Soft-spoken. Neutral British accent."},
   # Nim wears the shared villager model, which is male.
@@ -50,7 +53,10 @@ CAST = {
              'pad': "Keep your voice down. If they hear us talking, they will take our families. Please, just go."},
   'VEYR': {'description': "A man in his fifties with a low, cold, smooth voice. He speaks slowly and precisely, never raising his voice, "
            "with quiet contempt in every word. Calm, controlled and menacing, like a king who has never been refused. "
-           "Neutral British accent, dry and close."},
+           "Neutral British accent, dry and close.",
+           'tags': {'share': 'cold, contemptuous', 'intro': 'cold, bitter, slow', 'spear': 'quiet, almost gentle',
+                    'bind1': 'grieving, low', 'bind2': 'cold, matter-of-fact', 'bind3': 'quiet, menacing',
+                    'mine': 'desperate, strained', 'last': 'fading, broken whisper'}},
   'SILE': {'description': ("An adult woman in her late twenties, a theatrical fantasy villain. Bright, brassy, slightly nasal "
                            "voice with a snappy, mocking sing-song delivery, like a sore loser crowing over a game she is winning. "
                            "Bratty, greedy and smug: quick to gloat, quick to whine, and she throws loud tantrums when she loses. "
@@ -61,9 +67,11 @@ CAST = {
            'tags': {'arrive': 'delighted, mocking', 'fun': 'impatient, gleeful', 'sky': 'taunting, shouting down',
                     'crash': 'whiny, outraged', 'shield': 'panicked', 'waves': 'gleeful, mocking',
                     'desperate': 'tantrum, shouting', 'reclaim': 'smug giggle', 'feed': 'greedy, triumphant',
-                    'broken': 'sulking, pouting', 'bored': 'sulking'}},
+                    'broken': 'sulking, pouting', 'bored': 'sulking',
+                    'sile': 'pouting, indignant', 'mine': 'shocked, then furious'}},
   'MORCANT': {'description': "A huge man with a very deep, booming, resonant voice that fills a stone hall. Arrogant and theatrical, "
-              "he speaks like a god demanding worship, slow and heavy, with a growl underneath. Deep bass, powerful, slightly rough."},
+              "he speaks like a god demanding worship, slow and heavy, with a growl underneath. Deep bass, powerful, slightly rough.",
+              'tags': {'morcant': 'booming, furious'}},
 }
 # Non-dialogue sounds in a character's voice: (scene, id, speaker, text with v3 tags).
 EXTRA = [('sile-fight', 'laugh-long', 'SILE', '[cackles loudly] Ahahahaha! Ahaha!'),
@@ -85,6 +93,8 @@ SOURCES = {
   'src/models/morcantFight.js': [('', 'morcant-fight')],
   'src/models/sileFight.js': [('', 'sile-fight')],
   'src/models/grimoireSpells.js': [('', 'grimoire-pages')],
+  'src/models/triadRematch.js': [('', 'finale-rematch')],
+  'src/models/veyrFight.js': [('', 'finale-veyr')],
 }
 S = r"'((?:[^'\\]|\\.)*)'"  # a JS single-quoted string
 # Names the voices get wrong, respelled only in the text sent to ElevenLabs (captions keep the real spelling).
@@ -99,6 +109,7 @@ def speaker(label):
   """Caption heading -> voice: 'SILE · THE DARK TRIAD' -> SILE; place/object headings are the narrator."""
   head = label.split(' · ')[0].strip()
   if head.startswith('QUEEN ELOWEN'): return 'QUEEN ELOWEN'
+  if head == 'TRAVELLER': return 'YOU'
   return head if head in CAST else 'NARRATOR'
 
 

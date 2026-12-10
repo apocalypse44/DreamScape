@@ -6,6 +6,8 @@ import { createArenaHud, createBursts, createFlash, createPortal } from './citad
 import { createSigilBlade } from '../rendering/sigilBlade.js';
 import { createGrimoireBook } from './grimoireReveal.js';
 import { voice as recorded } from './voice.js';
+
+const FINALE_VOICES = ['finale-rematch', 'finale-veyr', ['sile-fight/laugh-long']]; // assets/voice folders (and Sile's laugh) the finale speaks
 import { settings } from '../models/settings.js';
 
 // The Last Page (FINALE_DESIGN.md): two spaces hung in the void, unlike every other arena.
@@ -329,7 +331,7 @@ export function createFinaleArena({ scene, center, floor, toast = () => {} }) {
         case 'siphonCut': case 'sealCut': case 'anchorBroken': bursts.at(spot, e.type === 'sealCut' ? GOLD : e.type === 'siphonCut' ? CRIMSON : VIOLET, 0, 40); shake = .3; voice?.shatter(); break;
         case 'currentCut': case 'sealOpen': bursts.at(spot, TIDE, .5, 24); voice?.chord(); break;
         case 'thread': voice?.whoosh(800); break;
-        case 'laugh': voice?.say('SILE', 'Ha ha ha!'); break;
+        case 'laugh': if (!recorded.say('sile-fight/laugh-long', { next: true })) voice?.say('SILE', 'Ha ha ha!'); break;
         case 'throw': shake = .3; voice?.whoosh(200); break;
         case 'throwLand': case 'toHollow': io.teleport?.(e.spot); break;
         case 'claimFlow': case 'marks': voice?.chain(); break;
@@ -453,7 +455,7 @@ export function createFinaleArena({ scene, center, floor, toast = () => {} }) {
     },
     /** from: 'mIntro' (the whole finale), 'duo', 'claim' (rematch jump-ins), or Veyr's 'intro', 'chainShot', 'hollow', 'clashShot'. */
     begin(from = 'mIntro') {
-      build(); hud ||= createArenaHud(document); group.visible = true; voice ||= createVoice(); voice?.resume(); haveShot = false; poses.clear(); elowenPose = ''; brokeAt.t = -1; lastCut = -1; nerisOn = false;
+      build(); hud ||= createArenaHud(document); group.visible = true; voice ||= createVoice(); voice?.resume(); FINALE_VOICES.forEach(k => recorded.preload(k)); haveShot = false; poses.clear(); elowenPose = ''; brokeAt.t = -1; lastCut = -1; nerisOn = false;
       crownPieces.forEach(p => { p.m.position.copy(p.home); p.m.rotation.set(p.rx, 0, 0); p.v.copy(p.v0); }); wedges.forEach(w => { w.g.position.set(C.x, floor, C.z); w.g.rotation.set(0, 0, 0); });
       fight.stop(); rematch.stop();
       if (['mIntro', 'duo', 'claim'].includes(from)) rematch.start(from); else fight.start(from);
@@ -462,7 +464,7 @@ export function createFinaleArena({ scene, center, floor, toast = () => {} }) {
       scene.fog.near = 40; scene.fog.far = 140; hud.show(true);
     },
     exit() {
-      fight.stop(); rematch.stop(); group.visible = false; hud?.show(false); window.speechSynthesis?.cancel(); recorded.stop();
+      fight.stop(); rematch.stop(); group.visible = false; hud?.show(false); window.speechSynthesis?.cancel(); recorded.stop(); FINALE_VOICES.forEach(k => recorded.release(k));
       for (const [light, base] of daylight) light.intensity = base;
       if (!saved) return;
       scene.fog.color.copy(saved.fog); scene.fog.near = saved.near; scene.fog.far = saved.far; if (saved.background) scene.background.copy(saved.background);
@@ -649,7 +651,7 @@ export function createFinaleArena({ scene, center, floor, toast = () => {} }) {
         } else if (s.phase === 'mKneel') {
           if (t < 2.2) { shotId = 24; pos.set(m.x + 3, floor + 1.1, m.z - 3.5); aim.set((m.x + pp.x) / 2, floor + 1.4, (m.z + pp.z) / 2); }
           else if (t < 3.2) { shotId = 25; pos.set(pp.x + 1.4, pp.y - .5, pp.z + 1.2); aim.set(pp.x, pp.y - .9, pp.z); fov = baseFov - 12; }
-          else if (t < 5.6) { shotId = 26; face(si, 2.8, 1.5, -.6); }
+          else if (t < 6.6) { shotId = 26; face(si, 2.8, 1.5, -.6); }
           else { shotId = 27; pos.set(C.x + 8, floor + 7, C.z + 10); aim.set(C.x, floor + 1, C.z); }
         } else { // claim
           if (t < 3) { shotId = 28; pos.set(C.x + 2, floor + .6, C.z + 8); aim.set(C.x, floor + 5 + t, fight.perch.z); }

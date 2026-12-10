@@ -10,7 +10,7 @@ import { createSpellBook } from './refraction.js';
 import { createLineHold, nextAt } from './linePace.js';
 export const REMATCH = {
   playerHp: 100, startCharge: 1, maxCharge: 3, chaos: { base: 5, per: 2 },
-  mIntro: 9, mKneel: 6.5, claim: 11.5,
+  mIntro: 9, mKneel: 7.5, claim: 11.5,
   morcant: { hp: 60, supportHp: 3, spearEvery: 3.6, rushEvery: 7, windup: 1, speed: 18, damage: 10 },
   rush: { windup: 1.1, speed: 18, length: 15, width: 1.8, damage: 18, stagger: 2.5, spikeDamage: 10 },
   duo: { every: 8, laneWindup: 1.2, lanes: 3, laneWidth: 1.6, laneLength: 22, laneDamage: 12, sweepDelay: .5, sweepSpeed: 10, sweepBand: .9, sweepDamage: 14, sweepReach: 18 },
@@ -225,7 +225,8 @@ export function createTriadRematch({ center, floor, random = Math.random }) {
     if (siphonCut && sealCut) { lanes = []; sweep = null; chaos = false; go('claim'); say('mine'); }
   }
   const LENGTH = { mIntro: R.mIntro, mKneel: R.mKneel, claim: R.claim };
-  const LINE_AT = { mIntro: [5.4], mKneel: [3.8], claim: [3.6] }; // stepCinematic's say cues: the clock holds before these, and the end, for the voice
+  // stepCinematic's say cues, and the beats that must wait for the line before them: the clock holds before these, and the end, for the voice
+  const LINE_AT = { mIntro: [5.4], mKneel: [4.8, 6.6], claim: [3.6, 6.4] };
   const ENDS = {
     mIntro: () => { morcant = { ...mHome, yaw: 0, pose: 'idle', shown: true }; gateK = 1; go('morcant'); emit('fight', { who: 'morcant' }); },
     mKneel: () => { morcant = { ...mHome, yaw: 0, pose: 'idle', shown: true }; sile.shown = true; sile.a = -Math.PI / 2; thread = 0; go('duo'); emit('throwLand', { spot: { ...throwTo, top: floor, yaw: Math.PI } }); emit('fight', { who: 'duo' }); },
@@ -243,7 +244,7 @@ export function createTriadRematch({ center, floor, random = Math.random }) {
       if (cross(2.2)) emit('thread'); thread = time > 2.2 ? Math.min(1, (time - 2.2) / .4) : 0;
       if (cross(2.9)) emit('laugh');
       if (time > 3.2) { sile.shown = true; const k = Math.min(1, (time - 3.2) / 1.5); sile.x = gateAt.x + 2 * k; sile.z = gateAt.z; sile.y = floor + 1 + 2.5 * k; sile.yaw = Math.atan2(io.player.x - sile.x, io.player.z - sile.z); sile.pose = 'talk'; }
-      if (cross(3.3)) emit('emerge', { who: 'sile' }); if (cross(3.8)) say('sile'); if (cross(5.6)) emit('throw');
+      if (cross(3.3)) emit('emerge', { who: 'sile' }); if (cross(4.8)) say('sile'); if (cross(6.6)) emit('throw'); // she speaks once risen and done laughing
     } else if (phase === 'claim') {
       if (cross(.2)) emit('claimFlow'); if (cross(1.6)) emit('marks'); if (cross(3)) emit('veyrDescends'); if (cross(3.6)) say('share');
       if (cross(6.4)) emit('boneSpike'); if (cross(7.2)) emit('spikeBound'); if (cross(8)) emit('sileCuts'); if (cross(8.8)) emit('gateBreaks'); if (cross(10.6)) emit('silence');

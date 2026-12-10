@@ -273,7 +273,7 @@ export function createVeyrFight({ center, floor, hollowFloor = floor - 30, rando
   };
   const LENGTH = { intro: V.intro, monologue: V.monologue, chainShot: CHAIN_END, transform: V.transform, clashShot: V.clash, ending: V.ending };
   // When each cutscene speaks (stepCinematic's say cues): the clock holds before these, and before the end, for the voice.
-  const LINE_AT = { intro: [1.2], monologue: [.3, 4.6, 9.4], transform: [V.rise.line], clashShot: [V.fate.turn + .6, V.fate.crumble], ending: [5, 7] };
+  const LINE_AT = { intro: [1.2], monologue: [.3, 4.6, 9.4], transform: [V.rise.line, V.rise.flourish], clashShot: [V.fate.turn + .6, V.fate.crumble, V.fate.ash], ending: [5, 7] };
   function stepCinematic(prev) {
     const cross = m => prev < m && time >= m;
     if (phase === 'intro') { if (cross(.1)) emit('rumble'); if (cross(1.2)) say('intro'); }

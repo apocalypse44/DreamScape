@@ -11,6 +11,7 @@ import { createGrapple } from '../models/grapple.js';
 import { createCitadelArena, createArenaHud, citadelGround } from './citadelArena.js';
 import { createGatehall } from './gatehallArena.js';
 import { createFinaleArena, createVoidBlade } from './finaleArena.js';
+import { voice } from './voice.js';
 import { createSpellBar } from './spellBar.js';
 import { createSpellPracticeArea } from './spellPracticeArea.js';
 import { spellForKey, PAGES } from '../models/grimoireSpells.js';
@@ -195,7 +196,7 @@ async function start(){
     const alpha=stepper.advance(simDt,step=>{
       previous.copy(player.position);groundTime+=step;
       const input=combatInput();
-      const arenaIo={player:player.position,feet:player.position.y-2.05,grounded:player.grounded,chaosPress:pressed.chaos,attackPress:input.attack,
+      const arenaIo={speaking:voice.speaking,player:player.position,feet:player.position.y-2.05,grounded:player.grounded,chaosPress:pressed.chaos,attackPress:input.attack,
         immortal:Boolean(window.travelerLab?.immortal),invulnerable:Boolean(combatState?.invulnerable),swordHit:combatState?.hit||null,cast:spellArena()&&!spellArena().cinematic?takeCast():null,hurt:(from,o)=>combat?combat.hurt(from,player.position,o):'hit',
         push:from=>{const dx=player.position.x-from.x,dz=player.position.z-from.z,d=Math.hypot(dx,dz)||1;player.position.x+=dx/d*1.1;player.position.z+=dz/d*1.1;},
         teleport:spot=>{movement.teleport({...spot});grapple.reset();previous.copy(player.position);},
