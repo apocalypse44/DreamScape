@@ -9,12 +9,12 @@ const escape = text => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const withKeys = text => escape(text).replace(KEY, '<kbd>$1</kbd>');
 const CONTROLS = [
   ['W A S D', 'Move'], ['Shift', 'Run (stirs chaos)'], ['Space', 'Jump'],
-  ['E', 'Call the wisps · talk · use'], ['Q', 'Push the wisps away (stirs chaos)'], ['F', 'Call the wisps back'],
+  ['Click', 'Throw a gale (in Spade: call the wisps)'], ['E', 'Call the wisps · talk · use · pet'], ['Q', 'Push the wisps away (stirs chaos)'], ['F', 'Call the wisps back'],
   ['G', 'Mana surge into Chaos'], ['M', 'Map and journal'], ['T', 'Show or hide the route'], ['N', 'Music on or off'],
-  ['1–5', 'Demo: jump to the tower or a kingdom gate'], ['I', 'Hide side panels'],
+  ['1–5', 'Demo: jump to the tower or a kingdom gate'], ['I', 'Hide side panels'], ['R', 'Hold to restart the whole story'],
 ];
 
-export function createHelpPanel({ quest, spade, clover, heart, diamond, state, finale = null }) {
+export function createHelpPanel({ quest, spade, clover, heart, diamond, state, finale = null, wild = null }) {
   const button = document.createElement('button');
   button.id = 'helpButton'; button.type = 'button';
   button.setAttribute('aria-label', 'What to do next (H)'); button.setAttribute('aria-expanded', 'false');
@@ -24,8 +24,10 @@ export function createHelpPanel({ quest, spade, clover, heart, diamond, state, f
   panel.innerHTML = `<small class="help-chapter"></small><h3></h3><p class="help-progress"></p><p class="help-hint" aria-live="polite"></p>
     <details><summary>CONTROLS</summary><dl>${CONTROLS.map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd>${v}</dd>`).join('')}</dl></details>
     <details><summary>MUSIC CREDITS</summary><p>“Reverie”, “Legionnaire” and “Anabasis I” by <a href="https://www.scottbuckley.com.au/library/" target="_blank" rel="noopener">Scott Buckley</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Playback uses fades, loops and excerpts.</p></details>
+    <p class="help-pages"></p>
     <small class="help-foot">CALM · WALK GENTLY &nbsp;✧&nbsp; CHAOS · RUN OR G &nbsp;✧&nbsp; H CLOSES</small>`;
   document.body.append(button, panel);
+  const pagesEl = panel.querySelector('.help-pages');
 
   let pinned = false, peek = 0, last = null, lastProgress = null, poll = 0;
   const show = () => {
@@ -62,6 +64,10 @@ export function createHelpPanel({ quest, spade, clover, heart, diamond, state, f
       if (peek > 0 && (peek -= dt) <= 0) show();
       if ((poll -= dt) > 0) return;
       poll = 0.5;
+      if (wild) {
+        const text = `LOST PAGES ${wild.found}/${wild.total} · ${wild.complete ? 'THE WIND RUNS WITH YOU' : 'HIDDEN AROUND THE TOWER · FOLLOW YOUR DOG WHEN CALM'}`;
+        if (pagesEl.textContent !== text) pagesEl.textContent = text;
+      }
       const task = current(), step = `${task.id}:${task.hint}`, progress = task.done ? 'Done' : task.progress;
       if (progress !== lastProgress) { lastProgress = progress; render(task); } // counts (embers 1/3 → 2/3) change without a new hint
       if (step === last) return;

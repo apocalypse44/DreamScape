@@ -65,6 +65,8 @@ export function createCastleEcho() {
       }
       return null;
     },
+    snapshot:()=>({recovered}),
+    restore(saved){if(saved.recovered)recovered=announced=true;},
     completeForTesting(){recovered=announced=true;},
     reset(){chaosVisible=engaged=active=recovered=announced=skipped=false;progress=-1;},
   };

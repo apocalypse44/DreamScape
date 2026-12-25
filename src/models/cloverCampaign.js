@@ -166,6 +166,13 @@ export function createCloverCampaign({ seed = 1, ready = () => true } = {}) {
       if (model.ownsArea(player.position) && player.velocity.y < 0 && player.position.y - 2.05 < 8) return { ...checkpoint };
       return null;
     },
+    snapshot: () => ({ stage, generation, guides: [...guides] }),
+    restore(saved) {
+      model.setTestStage(saved.stage);
+      if (stage !== 'road') return;
+      generation = saved.generation; guides = [...saved.guides];
+      if (generation) checkpoint = { ...ROOT_LANDINGS[generation], z: ROOT_LANDINGS[generation].z + 3 };
+    },
     setTestStage(next) {
       if (!['meet', 'road', 'scar', 'chest', 'complete'].includes(next)) throw new Error(`Invalid Clover test stage: ${next}`);
       reset(); stage = next;

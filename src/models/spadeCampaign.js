@@ -143,6 +143,12 @@ export function createSpadeCampaign({ lanternY = () => 0, wardY = 0, crownKnown 
       }
       return null;
     },
+    snapshot: () => ({ stage, lit: [...lit], strikes }),
+    restore(saved) {
+      this.setTestStage(saved.stage); // the doors stand open once the chapter is complete
+      if (stage === 'lanterns') for (const id of saved.lit) { lit.add(id); charge.set(id, LANTERN.hold); }
+      if (stage === 'anchor') strikes = saved.strikes;
+    },
     setTestStage(next) {
       if (!['meet', 'lanterns', 'anchor', 'report', 'complete'].includes(next)) throw new Error(`Invalid Spade test stage: ${next}`);
       reset(); stage = next;

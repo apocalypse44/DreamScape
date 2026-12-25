@@ -1,11 +1,12 @@
 // Dynamic resolution on high-DPI screens: fewer pixels when frames are slow, more with headroom.
 // Pixel shading (fill rate) scales with pixelRatio squared, but only helps when the GPU is the
 // bottleneck. So the governor
-//   - never renders below the screen's CSS resolution (min 1.0): stretching that looks blurry;
+//   - never renders below the screen's CSS resolution (min 1.0) unless graphics are Low (quality.js): that looks blurry;
 //   - tests each drop: if frames are not at least 10% faster two seconds later, the frame cost is
 //     on the CPU (terrain, A*, animation), so it restores full sharpness and stops trying;
 //   - climbs back slowly after 4 s of headroom, never above a ratio that was already too slow.
 export function createResolutionGovernor(renderer, { max = Math.min(devicePixelRatio, 1.75), min = Math.min(1, max) } = {}) {
+  let struggling = 0;   // seconds spent under ~30 FPS with nothing left to lower
   let ratio = max, ceiling = max, average = 16.7, slow = 0, fast = 0;
   let trial = null;     // { from, before, time } while a drop is being tested
   let cpuBound = false; // a drop did not help: keep full resolution from now on
@@ -18,9 +19,17 @@ export function createResolutionGovernor(renderer, { max = Math.min(devicePixelR
 
   return {
     get ratio() { return ratio; },
+    get struggling() { return struggling; },
+    /** New bounds (the graphics setting changed): start judging again from the top. */
+    limits(bounds) {
+      ({ min, max } = bounds);
+      ceiling = max; trial = null; cpuBound = false; struggling = 0;
+      set(max);
+    },
     update(rawDt) {
       if (rawDt > 0.25) return; // the tab was hidden or a load hitch: not a real frame time
       average += (rawDt * 1000 - average) * 0.05;
+      struggling = average > 33 && !trial && (cpuBound || ratio <= min) ? struggling + rawDt : 0;
       if (trial) {
         trial.time += rawDt;
         if (trial.time < 2) return;

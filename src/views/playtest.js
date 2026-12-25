@@ -66,10 +66,10 @@ export function startPlaytest(params = new URLSearchParams(location.search)) {
   };
   // Closed the tab without finishing: still keep the play log. The final submit overwrites it (same id).
   addEventListener('pagehide', () => { if (!done) navigator.sendBeacon?.(ENDPOINT, new Blob([payload()], { type: 'application/json' })); });
-  // What the observer would have written down: asked for help, opened the map, restarted. Only counted in play.
+  // What the observer would have written down: asked for help, opened the map (restarts come from the game). Only counted in play.
   addEventListener('keydown', e => {
     if (!document.pointerLockElement || e.repeat) return;
-    const type = { KeyR: 'reset', KeyH: 'help', KeyM: 'map' }[e.code];
+    const type = { KeyH: 'help', KeyM: 'map' }[e.code];
     if (type) log.event(type, where());
   });
   document.getElementById('homeLab')?.addEventListener('click', () => log.event('tutorial-lab'));

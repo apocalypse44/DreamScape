@@ -48,6 +48,7 @@ export function createEncounters({ scene, camera, renderer, world, state, keys, 
     if (dogBrain.tryPet(player.position)) {
       state.interactionLock = PET_TIME;
       addChaos(PET_CHAOS_DROP);
+      if (companion.invite()) toast('YOUR DOG COMES ALONG · IT CAN SMELL LOST PAGES AROUND THE TOWER', 4500);
     }
   });
 
@@ -87,6 +88,8 @@ export function createEncounters({ scene, camera, renderer, world, state, keys, 
     },
     setEmberPosition(i, pos) { embers.setEmberPosition(i, new THREE.Vector3(pos.x, pos.y, pos.z)); },
     startOffering(onDone) { embers.startOffering(shrine.crystalWorldPosition, onDone); },
+
+    restoreEmbers(taken, offered) { taken.forEach((got, i) => { if (got) embers.restoreTaken(i, offered); }); },
 
     // R: rebuild everything from the seed. Call after quest.reset() so embers are back at their start.
     reset() {

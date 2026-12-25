@@ -79,6 +79,8 @@ export function createHoundScene() {
       else if (phase === 'exit' && time >= PHASE_SECONDS.exit) { phase = 'return'; time = 0; }
       else if (phase === 'return' && time >= PHASE_SECONDS.return) { phase = 'idle'; time = 0; }
     },
+    /** Continue a saved game: scenes for milestones already passed do not play again. */
+    skipSeen(stage) { if (stage !== 'companion') seen.add('curse'); if (stage === 'cured') seen.add('cure'); },
     reset() { seen.clear(); pending = false; kind = 'curse'; phase = 'idle'; time = index = hold = 0; },
   };
   return scene;

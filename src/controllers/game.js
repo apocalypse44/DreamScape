@@ -33,7 +33,7 @@ import { createKingdomGates } from '../rendering/kingdomGates.js';
 import { createSpade } from '../rendering/spade.js';
 import { createEncounters } from './encounters.js';
 import { createChaosLook } from './chaosLook.js';
-import { applyCameraShake, prepareAudio, setEffectsLevel } from '../rendering/fx.js';
+import { addShake, applyCameraShake, prepareAudio, setEffectsLevel, sfx } from '../rendering/fx.js';
 import { toast } from '../views/overlay.js';
 import { createKamui } from '../rendering/kamui.js';
 import { createNavigation } from '../rendering/navigation.js';
@@ -76,8 +76,12 @@ import { createFogCull } from '../rendering/fogCull.js';
 import { voice } from '../views/voice.js';
 import { settings } from '../models/settings.js';
 import { askPractice, openLab } from '../views/homeScreen.js';
+import { takeSnapshot, applySnapshot, pendingBoss } from '../models/saveGame.js';
+import { createQuality, isSoftware } from '../rendering/quality.js';
+import { createWildMagic, placeWild, LOST_PAGES } from '../models/wildMagic.js';
+import { createWildMagicView } from '../rendering/wildMagic.js';
 
-export function startGame(ui, { testStartId = null, playtest = null } = {}) {
+export function startGame(ui, { testStartId = null, playtest = null, saves = null, saved = null } = {}) {
   const unlockAll = new URLSearchParams(location.search).get('unlock') === 'all';
   const testStart = unlockAll && testStartId ? getTestStart(testStartId) : null;
   const startup = createStartupReadiness();
@@ -198,6 +202,12 @@ export function startGame(ui, { testStartId = null, playtest = null } = {}) {
   const diamondSigns = buildDiamondSigns({ scene, kingdom: world.diamond, surfaceHeight: world.surfaceHeight });
   shrine.colliders.push(...diamondQuarry.colliders, ...diamondKingdom.colliders, ...diamondRoyal.colliders, ...diamondDustward.colliders, ...diamondStockade.colliders, ...diamondRow.colliders, ...diamondSiege.colliders, ...diamondSigns.colliders, ...world.diamond.bridge.rails);
   // --- end Diamond chapter ---
+  // The Tower's wind magic and lost pages, clear of the paths, the ember climb and everyone's spot.
+  const wild = createWildMagic({ groundAt: world.surfaceHeight, sites: placeWild(world, (x, z) => world.isLandmarkArea(x, z) || world.isPathArea(x, z) ||
+    shrine.colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.radius + 6) || quest.platforms.some(p => Math.hypot(p.x - x, p.z - z) < 9) ||
+    quest.embers.some(e => Math.hypot(e.x - x, e.z - z) < 12) || VILLAGERS.some(({ home: [hx, hz] }) => Math.hypot(hx - x, hz - z) < 7)) });
+  const wildView = createWildMagicView({ scene, model: wild, groundAt: world.surfaceHeight });
+  shrine.colliders.push(...wildView.colliders);
   const platforms = [...quest.platforms, ...waterfall.platforms, ...clover.platforms, ...heart.platforms, ...tidewell.platforms, ...skyIsland.platforms, ...heavenly.platforms, ...spade.platforms, ...livingRoad.platforms, world.diamond.bridge.platform];
   const kingdomBorder = createKingdomBorder({ scene, world, player });
   // Standing and feet use the ground as drawn (flat mesh triangles), not the smooth height between vertices.
@@ -205,15 +215,15 @@ export function startGame(ui, { testStartId = null, playtest = null } = {}) {
   // Ground-level obstacles the hound's A* routes around: landmark and prop colliders that still stand.
   const groundObstacles = () => [shrine.colliders, ...Array.from(chunks.values(), chunk => chunk.userData.colliders)]
     .flatMap(colliders => colliders.filter(c => !c.off && c.minY === undefined));
-  const companion = createCompanion({ scene, camera, renderer, state, player, quest, surfaceAt, navigation: {
+  const companion = createCompanion({ scene, camera, renderer, state, player, quest, surfaceAt, scent: p => wild.scent(p), navigation: {
     height: terrainHeight, obstacles: groundObstacles, version: () => world.terrainVersion,
   } });
   const navigation = createNavigation({ scene, camera, player, quest, companion, terrainHeight,
     obstacles: groundObstacles, version: () => world.terrainVersion, shrine: SHRINE });
   const worldMap = createWorldMap({ world, player, state, quest, spade, clover: livingRoad.model, heart: heart.model, diamond: diamond.model, inventory, companion, navigation, gates: gates.gates, canvas: renderer.domElement,
     diamondLocations: diamondMapLocations(world.diamond), hasBlade: () => !!bosses?.won.has('morcant'), finale: finaleState }); // the sigil-blade, forged when Morcant falls
-  const help = createHelpPanel({ quest, spade, clover: livingRoad.model, heart: heart.model, diamond: diamond.model, state, finale: finaleState });
-  const houndScene = createHoundCutscene({ camera, state, player, companion, keys, pointerButtons, terrainHeight, onReset: reset, canvas: renderer.domElement,
+  const help = createHelpPanel({ quest, spade, clover: livingRoad.model, heart: heart.model, diamond: diamond.model, state, finale: finaleState, wild });
+  const houndScene = createHoundCutscene({ camera, state, player, companion, keys, pointerButtons, terrainHeight, canvas: renderer.domElement,
     getKeeper: () => encounters?.keeper,
     onCureComplete() {
       cloverScenes.queue('mark'); // the shrine remembers how the curse was planted, then the keeper points to Spade
@@ -236,7 +246,7 @@ export function startGame(ui, { testStartId = null, playtest = null } = {}) {
   pages = createGrimoirePages({ scene, camera, state, keys, player, canvas: renderer.domElement,
     clearance: (from, dir, far) => viewCamera.clearance(from, dir, far) }); // viewCamera is made further down; called only when a page plays
   for (const from of ['nim', 'gate']) cloverScenes.define(from === 'nim' ? 'heart-quake' : 'heart-quake-gate', heartVisionShot({ model: heart.model, terrainHeight, from }));
-  props = createProps({ scene, world, blockers: () => [...quest.platforms, ...quest.embers, ...wayfinding.colliders, ...gates.gates, ...VILLAGERS.map(({ home: [x, z] }) => ({ x, z })), ...towerPlaza.colliders, ...diamond.blockers], onReady: root => atmosphere?.prepare?.(root) });
+  props = createProps({ scene, world, blockers: () => [...quest.platforms, ...quest.embers, ...wayfinding.colliders, ...gates.gates, ...VILLAGERS.map(({ home: [x, z] }) => ({ x, z })), ...towerPlaza.colliders, ...Object.values(wild.sites), ...(wild.sites.chimes?.posts ?? []), ...diamond.blockers], onReady: root => atmosphere?.prepare?.(root) });
   // Where an NPC must not stand: ground obstacles (not other NPCs) and solid structures at ground level.
   let npcObstacles = [], npcObstaclesAt = -Infinity;
   const npcBlocked = (x, z) => {
@@ -299,6 +309,8 @@ export function startGame(ui, { testStartId = null, playtest = null } = {}) {
     mana.reset();
     motes.reset();
     milestones.reset();
+    wild.reset();
+    wildView.reset();
     atmosphere.reset();
     companion.reset();
     navigation.reset();
@@ -329,7 +341,7 @@ export function startGame(ui, { testStartId = null, playtest = null } = {}) {
     const side = 2 * world.viewRadius + 1;
     toast(`VIEW RADIUS ${world.viewRadius} · ${side * side} CHUNKS`, 1800);
   }
-  bindInput({ state, keys, pointerButtons, player, renderer, camera, ui, onReset: reset, onStress: stress });
+  bindInput({ state, keys, pointerButtons, player, renderer, camera, ui, onReset: () => { playtest?.note('reset'); reset(); }, onStress: stress });
   atmosphere = createAtmosphere({ scene, renderer, sun, hemi, moteMat, chunks, materialProfiles: world.materialProfiles });
   atmosphere.prepare?.(wayfinding.root);
   atmosphere.prepare?.(plaza.root);
@@ -423,6 +435,7 @@ export function startGame(ui, { testStartId = null, playtest = null } = {}) {
   // Console handles for demos and report screenshots, e.g. dreamscape.kamui.pulse(), dreamscape.navigation.toggle().
   // player/movement allow e.g. dreamscape.movement.teleport({ x: -480, z: 0, top: 16.12 }) for screenshots.
   window.dreamscape = { fogCull, renderer, scene, camera, mana, motes, kamui, navigation, state, quest, clock: atmosphere.clock, spade, clover: livingRoad, startup, music, player, movement, inventory, character, companion, encounters, npcs };
+  window.dreamscape.wild = wild; window.dreamscape.reset = reset;
   window.dreamscape.diamond = diamond; // Diamond chapter: e.g. dreamscape.diamond.model.relay.snapshotView()
   // Diamond's shots are laid out from its gate. The flyover and the power-up stream terrain along the camera.
   for (const [name, shot] of Object.entries(DIAMOND_SHOTS)) {
@@ -504,6 +517,79 @@ export function startGame(ui, { testStartId = null, playtest = null } = {}) {
     scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, CASTLE_GLOOM.fog, indoors);
   }
   const resolution = createResolutionGovernor(renderer);
+  const quality = createQuality({ renderer, sun, resolution, settings,
+    onStepDown: () => toast('LOW GRAPHICS ON FOR A SMOOTHER GAME · CHANGE IT IN SETTINGS ON THE HOME SCREEN', 6000) });
+  window.dreamscape.quality = quality; window.dreamscape.resolution = resolution;
+  const warning = document.querySelector('#homeWarn');
+  if (warning && isSoftware(quality.gpu)) {
+    warning.textContent = 'Your browser is drawing without your graphics card, so the game will be very slow. Turn on “Use graphics acceleration when available” in the browser’s system settings, then restart it.';
+    warning.hidden = false;
+  }
+
+  // Click throws a gale (models/wildMagic.js) wherever the mouse has no other job: not in Spade, where it calls the wisps.
+  const galePoint = new THREE.Vector3(), wildPrompt = document.createElement('aside');
+  wildPrompt.className = 'clover-action'; wildPrompt.hidden = true; wildPrompt.setAttribute('role', 'status'); document.body.append(wildPrompt);
+  let galePose = 0, clicked = false, smelled = false;
+  // Latched by the event, not polled: at low frame rates a quick click can start and end between two frames.
+  document.addEventListener('mousedown', event => { if (event.button === 0 && state.locked && !state.cinematic) clicked = true; });
+  function updateWild(dt, free) {
+    const cast = clicked; clicked = false;
+    galePose = Math.max(0, galePose - dt);
+    if (free && cast && biomeAt(player.position.x, player.position.z).kind !== 'wisps') {
+      const thrown = wild.cast(player.position, state.yaw, state.chaos);
+      if (thrown) {
+        wildView.cast(player.position, state.yaw, thrown); galePose = .4;
+        galePoint.set(player.position.x - Math.sin(state.yaw) * 6, player.position.y - .5, player.position.z - Math.cos(state.yaw) * 6);
+      }
+    }
+    if (free) {
+      const { lift, taken } = wild.update(dt, player, state.chaos);
+      if (lift) { player.velocity.y = lift; player.grounded = false; player.coyote = player.jumpBuffer = 0; addShake(.12); sfx.whoosh(); }
+      if (taken) {
+        const page = LOST_PAGES[taken];
+        wildView.taken(player.position); earn(.15, `LOST PAGE ${wild.found}/${wild.total}`);
+        playtest?.note('lost-page', { page: taken });
+        toast(`${page.title} · ${page.text}`);
+        if (wild.complete) { mana.set(1); toast(`ALL ${wild.total} LOST PAGES FOUND · THE WIND NOW RUNS WITH YOU`, 6000); }
+      }
+      if (companion.sniffing && !smelled) { smelled = true; toast('YOUR DOG SMELLS SOMETHING · FOLLOW IT', 5000); }
+    }
+    const hint = free ? wild.hint(player.position, state.chaos) : null;
+    wildPrompt.hidden = !hint; if (hint && wildPrompt.textContent !== hint) wildPrompt.textContent = hint;
+    wildView.update(dt, player, world.terrainVersion, player.grounded && Math.hypot(player.velocity.x, player.velocity.z) > 12);
+  }
+
+  // Autosave (models/saveGame.js): every few seconds while the traveller stands free, so no scene, page or fight is
+  // ever cut in half by it. The position is the last solid footing outside the Sky Garden and the boss arenas.
+  const story = { quest, spade, clover: livingRoad.model, heart: heart.model, diamond: diamond.model, inventory, mana, won: bosses.won, wild };
+  let saveIn = 4, canSave = false, footing = null;
+  const save = () => { if (canSave && footing) saves?.write({ seed: world.seed, at: footing, hour: atmosphere.clock.hour, ...takeSnapshot(story) }); };
+  function autosave(dt, free) {
+    canSave = free && !pages.pending && !cloverScenes.pending && !houndScene.presentation;
+    if (canSave && player.grounded && !skyIsland.journey.visiting)
+      footing = { x: +player.position.x.toFixed(2), z: +player.position.z.toFixed(2), top: +(player.position.y - 2.05).toFixed(2), yaw: +state.yaw.toFixed(3) };
+    if (canSave && (saveIn -= dt) <= 0) { saveIn = 4; save(); }
+  }
+  addEventListener('pagehide', save);
+  function resume(from) {
+    applySnapshot(from, story);
+    houndScene.skipSeen(quest.stage);
+    encounters.restoreEmbers(quest.embers.map(ember => ember.taken), quest.stage === 'cured');
+    if (spade.campaign.stage === 'complete') spade.openGate();
+    // Progress already paid for must not refill the mana bar again.
+    for (const [key, count] of [['embers', quest.embers.filter(ember => ember.taken).length], ['lanterns', spade.campaign.lit],
+      ['fragments', diamond.model.fitted], ['arches', spade.echo.progress], ...inventory.items.map(item => [`item:${item.id}`, 1])]) milestones.reach(key, count);
+    diamondStage = diamond.model.stage; diamondArrived = diamondStage !== 'meet' || world.diamond.area(from.at.x, from.at.z);
+    sileToldOfSpade = bosses.won.has('sile');
+    const boss = pendingBoss(inventory, bosses.won); if (boss) bosses.queue(boss);
+    if (Number.isFinite(from.hour)) atmosphere.clock.setHour(from.hour);
+    world.setHeartCrater(heart.model.craterOpen);
+    // The reef's islands only take their risen shape once play runs, so a save made up there resumes beside Sera.
+    const at = heart.model.awakened && world.heart.ownsArea(from.at) ? { ...world.heart.seraApproach, yaw: from.at.yaw } : from.at;
+    movement.teleport({ x: at.x, z: at.z, yaw: at.yaw, top: surfaceAt(at.x, at.z, (at.top ?? Infinity) + .6) });
+    companion.reset();
+    updateChunks();
+  }
   // The opaque intro hides the world while it loads: draw those frames at half resolution so the GPU
   // spends its time on uploads, not pixels nobody sees. Full resolution returns at warmup.
   renderer.setPixelRatio(0.5);
@@ -516,6 +602,7 @@ export function startGame(ui, { testStartId = null, playtest = null } = {}) {
     const dt = Math.min(rawDt, 0.04);
     // Startup work is not a useful measurement of sustained rendering speed.
     if (startup.ready || (!startup.pending && props.prepared && !world.pendingChunks)) resolution.update(rawDt);
+    if (startup.ready && state.locked) quality.update();
     fpsFrames++;
     fpsTime += rawDt;
     if (fpsTime >= 0.5) {
@@ -614,10 +701,16 @@ export function startGame(ui, { testStartId = null, playtest = null } = {}) {
     else { skyIsland.restoreTravelCamera(camera); cameraDistance = viewCamera.update(dt); }
     // A chest reveal (Spade's archive, Clover's sky chest): both hands reach for the rising item.
     const reach = spade.reachAt ?? livingRoad.reachAt;
+    // Free to act anywhere in the open world (the castle too), with no scene, map or fight in charge.
+    const free = startup.ready && state.locked && !state.cinematic && !state.mapOpen && !bosses.busy && !houndScene.active && !doorScene.active &&
+      !cloverScenes.active && !pages.active && !skyIsland.journey.blocked;
+    updateWild(moveDt, free && !hook.owns);
+    autosave(dt, free);
     if (reach) state.swarmGesture = 'grab';
+    else if (galePose > 0) state.swarmGesture = 'push';
     const rope = heart.grapple;
     // dt * timeScale: the finale's slow-motion shots slow the traveller too
-    character.update(dt * bosses.timeScale, cameraDistance, houndScene.active ? null : bosses.castAt ?? reach ?? swarmCast, bosses.shown,
+    character.update(dt * bosses.timeScale, cameraDistance, houndScene.active ? null : bosses.castAt ?? reach ?? (galePose > 0 ? galePoint : swarmCast), bosses.shown,
       bosses.rope ?? { anchor: rope.anchor, reach: rope.reach, phase: rope.phase, flip: rope.flip });
     navigation.update(dt, houndScene.active); // after the camera, so the arrow matches this frame's view
     worldMap.update();
@@ -702,6 +795,10 @@ export function startGame(ui, { testStartId = null, playtest = null } = {}) {
   }
 
   reset();
+  if (saved) {
+    // A save this build cannot read must never keep someone out of the game: fall back to the start of the story.
+    try { resume(saved); } catch (error) { console.warn('The saved journey could not be restored.', error); saves.setAside(saved.seed); reset(); }
+  }
   // Developer only: ?scene=<id> plays one cutscene or flashback once the world is ready (the movement lab's showcase
   // links here). Queued after the first reset(), which clears the scene queue.
   const sceneParam = new URLSearchParams(location.search).get('scene');

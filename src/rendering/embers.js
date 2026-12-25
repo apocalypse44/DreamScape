@@ -79,6 +79,12 @@ export class EmberSystem {
     e.group.scale.setScalar(0.7);
   }
 
+  // Continue a saved game: ember i was already collected, or already offered at the shrine (no burst or sound).
+  restoreTaken(i, offered) {
+    const e = this.embers[i];
+    e.state = offered ? 'gone' : 'carried'; e.group.visible = !offered; e.beam.visible = false; e.group.scale.setScalar(0.7);
+  }
+
   // Offering: carried embers fly into `target` one after another.
   // onDone runs once the last one lands (the quest cures the hound there).
   startOffering(target, onDone) {

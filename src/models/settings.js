@@ -1,7 +1,8 @@
-// Player settings (the home screen's Settings panel): music, voice and effect volumes (0..1) and subtitles.
+// Player settings (the home screen's Settings panel): music, voice and effect volumes (0..1), subtitles
+// and graphics ('auto' | 'high' | 'low', rendering/quality.js).
 // Saved per browser; the game page and the Tutorial Lab page both read them. Storage can be missing or blocked
 // (private windows, previews): then the defaults apply and nothing is saved.
-export const DEFAULTS = Object.freeze({ music: 1, voices: 1, effects: 1, subtitles: true });
+export const DEFAULTS = Object.freeze({ music: 1, voices: 1, effects: 1, subtitles: true, graphics: 'auto' });
 const KEY = 'dreamscape.settings';
 
 export function createSettings(storage = globalThis.localStorage) {

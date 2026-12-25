@@ -29,6 +29,7 @@
           </div>
           <nav class="home-menu" aria-label="Main menu">
             <button id="homeStart" type="button">Start Game</button>
+            <button id="homeNew" type="button" hidden>New Game</button>
             <button id="homeLab" type="button">Tutorial Lab</button>
             <button id="homeSettings" type="button" aria-expanded="false" aria-controls="homeSettingsPanel">Settings</button>
           </nav>
@@ -36,8 +37,10 @@
             <label>Music <input type="range" min="0" max="100" step="5" data-setting="music" /></label>
             <label>Voices <input type="range" min="0" max="100" step="5" data-setting="voices" /></label>
             <label>Effects <input type="range" min="0" max="100" step="5" data-setting="effects" /></label>
+            <label>Graphics <select data-setting="graphics"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Low (faster)</option></select></label>
             <label class="check"><input type="checkbox" data-setting="subtitles" /> Subtitles</label>
           </form>
+          <p class="home-warn" id="homeWarn" role="alert" hidden></p>
           <p class="home-tip">New here? The Tutorial Lab teaches the sword, spells and the hook while the world loads.</p>
           <div class="home-load" role="status" aria-live="polite"><div class="home-bar"><i id="homeBar"></i></div><span id="homeLoad">Gathering the world…</span></div>
         </div>

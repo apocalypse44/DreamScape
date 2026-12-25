@@ -252,6 +252,15 @@ export function createQuest({ world, state, player, onEmberPickup, onEmberPositi
     // The shrine beam shows which mode the current step needs.
     wantsChaos() { return stage === 'cursed'; },
 
+    snapshot: () => ({ stage, taken: embers.map(ember => ember.taken) }),
+    /** Continue a saved game (models/saveGame.js). Call after reset(). A dropped hound ember goes back to the hound. */
+    restore(saved) {
+      stage = saved.stage;
+      embers.forEach((ember, i) => { ember.taken = stage === 'return' || stage === 'cured' || Boolean(saved.taken[i]); });
+      houndCarrying = stage === 'cursed' && embers.some(ember => ember.challenge === 'hound' && !ember.taken);
+      quest.update();
+    },
+
     reset() {
       stage = demoCured ? 'cured' : 'companion';
       offering = false;

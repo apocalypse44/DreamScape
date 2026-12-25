@@ -138,7 +138,32 @@ function tone({ type = 'sine', f0 = 440, f1 = f0, dur = 0.4, vol = 0.2, delay = 
   o.stop(t + dur + 0.05);
 }
 
+// Filtered noise: wind. One second of noise is made once and reused.
+let noise = null;
+function wind({ f0, f1, dur, vol }) {
+  const a = ac;
+  if (!a || a.state !== 'running' || !effectsLevel) return;
+  if (!noise) {
+    noise = a.createBuffer(1, a.sampleRate, a.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+  const t = a.currentTime, source = a.createBufferSource(), band = a.createBiquadFilter(), g = a.createGain();
+  source.buffer = noise; source.loop = true;
+  band.type = 'bandpass'; band.Q.value = 1.2;
+  band.frequency.setValueAtTime(f0, t); band.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(vol * effectsLevel, t + dur * 0.25);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  source.connect(band).connect(g).connect(a.destination);
+  source.start(t); source.stop(t + dur + 0.05);
+}
+
 export const sfx = {
+  gale(strong) { wind(strong ? { f0: 260, f1: 1500, dur: 0.9, vol: 0.5 } : { f0: 420, f1: 1700, dur: 0.55, vol: 0.28 }); },
+  chime(i) {
+    const f = [587, 740, 880][i];
+    for (const [k, vol] of [[1, 0.14], [2.76, 0.05]]) tone({ f0: f * k, f1: f * k, dur: 1.8, vol });
+  },
   pickup() {
     tone({ type: 'triangle', f0: 660, f1: 1320, dur: 0.35, vol: 0.22 });
     tone({ type: 'sine', f0: 990, f1: 1980, dur: 0.5, vol: 0.12, delay: 0.08 });

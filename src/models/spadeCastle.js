@@ -73,6 +73,8 @@ export function createCastleDiscovery({hasEcho=()=>true}={}) {
       }
       return null;
     },
+    snapshot:()=>({found:[...found],inspected}),
+    restore(saved){for(const id of saved.found)found.add(id);inspected=saved.inspected;},
     completeForTesting(){for(const record of CASTLE_RECORDS)found.add(record.id);inspected=true;},
     reset(){found.clear();inspected=false;},
   };

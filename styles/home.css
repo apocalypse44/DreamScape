@@ -48,3 +48,6 @@
 .pt-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; }
 .pt-finish { position: fixed; left: 12px; bottom: 12px; z-index: 58; padding: 8px 12px; font-size: 11px; background: rgba(16, 24, 26, .85); }
 
+#homeSettingsPanel select { font: inherit; color: #f3ead2; background: #0b1213; border: 1px solid rgba(217, 180, 90, .5); border-radius: 6px; padding: 6px 8px; }
+.home-warn { margin: 16px 0 0; padding: 10px 12px; font-size: 13px; line-height: 1.5; text-align: left; border: 1px solid #ff8f7d; border-radius: 8px; color: #ffd9d1; }
+.home-warn[hidden], .home-menu button[hidden] { display: none; }

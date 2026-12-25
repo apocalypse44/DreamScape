@@ -198,6 +198,14 @@ export function createDiamondCampaign({ layout = diamondLayout(), ready = () => 
       }
       return null;
     },
+    snapshot: () => ({ stage, collected: [...collected], fitted: order.map(i => { const [x, y] = relay.coords(i); return { x, y, tile: relay.tileAt(x, y) }; }) }),
+    restore(saved) {
+      reset(); stage = saved.stage;
+      for (const id of saved.collected) collected.add(id);
+      for (const { x, y, tile } of saved.fitted) if (relay.place(x, y, tile).ok) order.push(relay.index(x, y));
+      if (stage === 'report' || stage === 'complete') { relay.solve(); flow = relay.trace(); }
+      version++;
+    },
     setTestStage(next) {
       if (!['meet', 'collect', 'repair'].includes(next)) throw new Error(`Invalid Diamond test stage: ${next}`);
       reset(); stage = next;

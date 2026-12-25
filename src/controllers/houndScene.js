@@ -18,7 +18,7 @@ const SHOTS = {
 const CUT_SECONDS = 1.8; // a change of shot is a slow arc, not a slide
 const CURSE_ROLL = .06;  // a slight Dutch angle (~3.5°) for the curse; the cure stays level
 
-export function createHoundCutscene({ camera, state, player, companion, keys, pointerButtons, terrainHeight, obstacles, onReset, canvas, getKeeper, onCureComplete }) {
+export function createHoundCutscene({ camera, state, player, companion, keys, pointerButtons, terrainHeight, obstacles, canvas, getKeeper, onCureComplete }) {
   const story = createHoundScene();
   const overlay = document.createElement('section');
   overlay.id = 'houndScene';
@@ -124,7 +124,6 @@ export function createHoundCutscene({ camera, state, player, companion, keys, po
     if (event.code === 'Space' || event.code === 'Enter') { keepPointerLock(); story.next(); }
     else if (event.code === 'KeyX') { keepPointerLock(); story.skip(); }
     else if (event.code === 'Escape') story.skip();
-    else if (event.code === 'KeyR') onReset();
   }, true);
 
   return {
@@ -176,6 +175,7 @@ export function createHoundCutscene({ camera, state, player, companion, keys, po
       veil.style.opacity = String(story.phase === 'enter' ? 1 - fade : story.phase === 'exit' ? fade : story.phase === 'return' ? (story.kind === 'cure' ? 1 : 1 - fade) : 0); // the cure stays black: its memory follows
       return camera.position.distanceTo(player.position);
     },
+    skipSeen: stage => story.skipSeen(stage),
     reset() { if (story.active) finish(false); story.reset(); },
   };
 }

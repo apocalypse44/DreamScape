@@ -6,8 +6,13 @@ a calm-to-chaos score that reshapes the terrain and the world around you.
 The first time chaos turns your companion into the Ember Hound, a short in-world story scene
 shows the transformation and your character's reaction. Dialogue advances automatically;
 The dog catches fire before growing into the hound. **Space / Enter** continues and **X** skips
-while keeping mouse control. Gameplay resumes automatically. **R** resets the quest and allows
-the scene to play again.
+while keeping mouse control. Gameplay resumes automatically. Holding **R** for 1.5 seconds
+restarts the whole story, so the scene can play again.
+
+The game saves itself every few seconds in the browser; the home screen then offers **Continue** and
+**New Game**. Links with `?start`, `?scene`, `?unlock` or `?playtest` never load or write a save.
+**Click** throws a gale (in Spade it calls the wisps). Five lost pages are hidden around the Grimoire
+Tower; in calm, your dog leads you to the nearest one.
 
 After all three embers finish flying into the shrine, a second scene extinguishes
 the hound's fire and restores the dog. The shrine keeper explains the Triad's stolen

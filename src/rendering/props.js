@@ -420,7 +420,7 @@ export function createProps({ scene, world, blockers, onReady }) {
   }
   Promise.all(Array.from({ length: 3 }, loadNext))
     .then(() => {
-      scene.traverse(light => { if (light.isLight && light.castShadow) light.shadow.camera.layers.enable(SHADOW_LAYER); });
+      scene.traverse(light => { if (light.isDirectionalLight) light.shadow.camera.layers.enable(SHADOW_LAYER); });
       ready = true; builtKey = ''; onReady?.(root);
     });
 

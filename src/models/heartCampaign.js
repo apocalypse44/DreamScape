@@ -417,6 +417,17 @@ export function createHeartCampaign({ layout, ready = () => true, terrainHeight 
     // No fall recovery over the reef: dropping or swinging off an island is a way down, not a failure.
     // You land in the crater (or on the lake) and walk out; the game's long-fall respawn is off here too.
     get currentGoal() { return stage === 'escort' ? { ...goal() } : null; },
+    snapshot: () => ({ stage, checkpoints, open: passages.filter(p => p.open).map(p => p.id), revealed: [...revealed], awakened: awakened() }),
+    // The spirit waits at the last spring it reached. A vision cut off by closing the tab plays again.
+    restore(saved) {
+      model.setTestStage(saved.stage);
+      if (saved.awakened) { quakeTime = HEART_QUAKE.end; visionAsked = true; }
+      for (const p of passages) p.open = saved.open.includes(p.id);
+      revealed = new Set(saved.revealed);
+      checkpoints = saved.checkpoints;
+      const at = model.sigil ? layout.core : checkpoints ? layout.checkpoints[checkpoints - 1] : layout.spring;
+      if (stage !== 'meet') spirit = { x: at.x, z: at.z };
+    },
     setTestStage(next) {
       if (!['meet', 'escort', 'core', 'report', 'complete'].includes(next)) throw new Error(`Invalid Heart test stage: ${next}`);
       reset();

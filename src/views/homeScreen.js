@@ -29,7 +29,8 @@ export function askPractice(bossName) {
 }
 
 /** Shows the home screen unless the URL jumps straight in (?scene, ?unlock, ?start): tests and the lab's links. */
-export function mountHome({ params = new URLSearchParams(location.search) } = {}) {
+/** onNew: set when a saved journey was found; Start becomes Continue and New Game erases it (asked twice). */
+export function mountHome({ params = new URLSearchParams(location.search), onNew = null } = {}) {
   applySettings();
   const home = document.getElementById('home');
   if (!home) return;
@@ -41,12 +42,19 @@ export function mountHome({ params = new URLSearchParams(location.search) } = {}
   new MutationObserver(follow).observe(status, { childList: true, characterData: true, subtree: true }); follow();
   // Start Game: enter at once if the world is ready, else the grimoire loading screen takes over until it is.
   document.getElementById('homeStart').onclick = () => { home.hidden = true; if (!enter.disabled) enter.click(); };
+  if (onNew) {
+    document.getElementById('homeStart').textContent = 'Continue';
+    const fresh = document.getElementById('homeNew'); fresh.hidden = false;
+    fresh.onclick = () => { if (fresh.dataset.sure) onNew(); else { fresh.dataset.sure = '1'; fresh.textContent = 'Erase the saved journey?'; } };
+    fresh.onblur = () => { delete fresh.dataset.sure; fresh.textContent = 'New Game'; };
+  }
   document.getElementById('homeLab').onclick = () => openLab();
   const panel = document.getElementById('homeSettingsPanel'), toggle = document.getElementById('homeSettings');
   toggle.onclick = () => { panel.hidden = !panel.hidden; toggle.setAttribute('aria-expanded', String(!panel.hidden)); };
   for (const input of panel.querySelectorAll('[data-setting]')) {
     const key = input.dataset.setting;
     if (input.type === 'checkbox') { input.checked = settings.get(key); input.onchange = () => { settings.set(key, input.checked); applySettings(); }; }
+    else if (input.tagName === 'SELECT') { input.value = settings.get(key); input.onchange = () => settings.set(key, input.value); }
     else { input.value = String(Math.round(settings.get(key) * 100)); input.oninput = () => settings.set(key, Number(input.value) / 100); }
   }
   document.getElementById('homeStart').focus();

@@ -75,7 +75,9 @@ function animateFallback(body, dt) {
 // About 2 m from the Keeper's post (encounters.js, east of the tower), close enough for her to pet it now and then.
 const HOME = { x: SHRINE.x + 4.6, z: SHRINE.z + 1.6 };
 
-export function createCompanion({ scene, camera, renderer, state, player, quest, surfaceAt, navigation = null }) {
+const FOLLOW_RANGE = 330; // the kingdoms begin at 350 m
+
+export function createCompanion({ scene, camera, renderer, state, player, quest, surfaceAt, navigation = null, scent = () => null }) {
   // The surface at the player's level (the ember slab climb), not the ground under it.
   const groundAt = (x, z) => surfaceAt(x, z, player.position.y - 2.05 + 1);
   const dog = createBody(scene, 'dog', 0.9, false);
@@ -84,6 +86,8 @@ export function createCompanion({ scene, camera, renderer, state, player, quest,
   let houndGuarding = false;
   const position = new THREE.Vector3();
   const goal = new THREE.Vector3();
+  let following = false; // cured and petted: the dog walks along again while the traveller stays around the Tower
+  let sniffing = null;   // the lost page it is leading to (models/wildMagic.js)
 
   // Leading uses an A* route (models/pathfinding.js) around obstacles and cliffs. It is replanned when
   // the target ember changes, when chaos has reshaped the terrain (at most every 4 s), or when the hound
@@ -150,6 +154,12 @@ export function createCompanion({ scene, camera, renderer, state, player, quest,
     dogHandle,
     get bodies() { return [dog, hound]; }, // debugging: dreamscape.companion.bodies[0].current
     get position() { return position; },
+    get sniffing() { return sniffing; },
+    /** Petted after the cure: leave the Keeper's side and come along. True when that is news. */
+    invite() {
+      if (quest.stage !== 'cured' || following) return false;
+      return following = true;
+    },
     route,
     prepareScene() {
       const colliders = navigation?.obstacles() ?? [];
@@ -183,7 +193,10 @@ export function createCompanion({ scene, camera, renderer, state, player, quest,
 
       // Cursed: lead the player to the next ember. Cured: stay home with the Keeper. Otherwise: walk at the player's right side.
       const ember = quest.stage === 'cursed' ? quest.nextEmber() : null;
-      const home = quest.stage === 'cured';
+      // Outside the Tower's land it trots home: the other kingdoms' courses are no place for it.
+      if (following && Math.hypot(player.position.x, player.position.z) > FOLLOW_RANGE) following = false;
+      const home = quest.stage === 'cured' && !following;
+      sniffing = !cursed && !home && state.chaos < .4 ? scent(player.position) : null;
       // Carrying its ember, the hound keeps away from a nearby player (flees in chaos, waits when
       // calm so it can be approached); farther away it leads as usual. 12/18 m hysteresis avoids jitter.
       const playerDistance = Math.hypot(position.x - player.position.x, position.z - player.position.z);
@@ -208,6 +221,11 @@ export function createCompanion({ scene, camera, renderer, state, player, quest,
         }
       } else if (home) {
         goal.set(HOME.x, 0, HOME.z);
+      } else if (sniffing) {
+        // Lead like a pointer: up to 9 m ahead of the traveller toward the page, so it is never out of sight.
+        const sx = sniffing.x - player.position.x, sz = sniffing.z - player.position.z, away = Math.hypot(sx, sz) || 1;
+        const lead = Math.max(0, Math.min(9, away - 2.4)) / away;
+        goal.set(player.position.x + sx * lead, 0, player.position.z + sz * lead);
       } else {
         // Player right = (cos yaw, -sin yaw); see player.js movement basis. On narrow bridges
         // and ledges the side slot can hang over a drop, so pull it in or swap sides until the
@@ -232,8 +250,8 @@ export function createCompanion({ scene, camera, renderer, state, player, quest,
       // keeps pace instead of chasing a moving point. Leading, guarding and going home: plain seek to the goal
       // (guarding must not inherit the player's velocity, or a calm approach pushes the hound away).
       let vx, vz;
-      if (ember || houndGuarding || home) {
-        const seek = distance > (home ? .15 : 1) ? Math.min(home ? 4 : 22, distance * 2.5 + 1) / distance : 0; // home: an easy trot, all the way to its spot
+      if (ember || houndGuarding || home || sniffing) {
+        const seek = distance > (home ? .15 : 1) ? Math.min(home ? 4 : sniffing ? 13 : 22, distance * 2.5 + 1) / distance : 0; // home: an easy trot, all the way to its spot
         vx = dx * seek; vz = dz * seek;
       } else {
         vx = player.velocity.x + dx * 4; vz = player.velocity.z + dz * 4;
@@ -245,7 +263,7 @@ export function createCompanion({ scene, camera, renderer, state, player, quest,
       position.z += vz * dt;
       position.y = groundAt(position.x, position.z);
 
-      const facing = speed > 0.5 ? Math.atan2(vx, vz) : Math.atan2(player.position.x - position.x, player.position.z - position.z);
+      const facing = speed > 0.5 ? Math.atan2(vx, vz) : sniffing ? Math.atan2(sniffing.x - position.x, sniffing.z - position.z) : Math.atan2(player.position.x - position.x, player.position.z - position.z);
       yaw += Math.atan2(Math.sin(facing - yaw), Math.cos(facing - yaw)) * (1 - Math.exp(-10 * dt));
       body.root.position.copy(position);
       body.root.rotation.y = yaw;
@@ -259,6 +277,7 @@ export function createCompanion({ scene, camera, renderer, state, player, quest,
       else if (speed > 0.5) play(body, 'Walk');
       else if (quest.restless) play(body, 'Idle_HitReact1');
       else if (ember && !quest.houndCarrying) play(body, 'Attack');
+      else if (sniffing) play(body, 'Idle_2_HeadLow'); // nose down, pointing at it
       else if (home) play(body, 'sit'); // after the Ember Hound quest the pup sits by the Keeper's post
       else if (still > 9) play(body, 'lie');
       else play(body, cursed || state.chaos >= .65 ? 'Idle' : idleClip);
@@ -274,6 +293,7 @@ export function createCompanion({ scene, camera, renderer, state, player, quest,
     },
 
     reset() {
+      following = false; sniffing = null;
       if (quest.stage === 'cured') position.set(HOME.x, 0, HOME.z);
       else position.set(player.position.x + 1.5, 0, player.position.z + 2.5);
       fire.reset();
