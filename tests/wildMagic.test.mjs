@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createWildMagic, placeWild, GALE, VENT, CHIMES } from '../src/models/wildMagic.js';
+import { createWildMagic, placeWild, regionOf, GALE, VENT, BELLS, SEEDS, SITES } from '../src/models/wildMagic.js';
 import { createPlayerController } from '../src/controllers/player.js';
 import { createWorld } from '../src/models/world.js';
+import { wildAreas } from '../src/models/wildAreas.js';
 
 globalThis.THREE = { MathUtils: { clamp: (v, a, b) => Math.min(b, Math.max(a, v)), lerp: (a, b, t) => (1 - t) * a + t * b,
   smoothstep: (x, lo, hi) => { const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo))); return t * t * (3 - 2 * t); } } };
@@ -29,8 +30,8 @@ test('a gale clears the leaves only when aimed at them, and has a cooldown', () 
   assert.deepEqual(wild.cast(from, Math.PI, .05).hit, []); // facing away (yaw 0 looks toward -z)
   assert.equal(wild.cast(from, 0, .05), null);
   step(GALE.cooldown + .1);
-  assert.deepEqual(wild.cast(from, 0, .05).hit, ['leaves']);
-  assert.ok(wild.cleared);
+  assert.deepEqual(wild.cast(from, 0, .05).hit, [{ site: 'leaves', kind: 'pile' }]);
+  assert.ok(wild.place('leaves').open);
 });
 
 test('the calm updraft reaches the low page and not the high one; chaos reaches both; neither counts as a fall', () => {
@@ -46,11 +47,11 @@ test('the calm updraft reaches the low page and not the high one; chaos reaches 
 test('chimes: all three within one breath, or they fall silent; one chaos gale rings them all from outside', () => {
   const { wild, step } = play({ x: 0, z: 40 });
   const ring = i => { const p = sites.chimes.posts[i]; return wild.cast({ x: 0, z: 40 }, Math.atan2(-p.x, -(p.z - 40)), .05); };
-  ring(0); step(CHIMES.window + .5); assert.equal(wild.isRung(0), false);
+  ring(0); step(BELLS.window + .5); assert.equal(wild.place('chimes').rung.has(0), false);
   for (const i of [0, 1, 2]) { ring(i); step(1, [], .5); }
   assert.ok(wild.has('chimes')); // standing in the middle, the page appears in the traveller's hands
   const far = play({ x: 0, z: 0 }).wild;
-  assert.equal(far.cast({ x: 0, z: 52 }, 0, .9).hit.filter(h => h.startsWith('chime')).length, 3);
+  assert.equal(far.cast({ x: 0, z: 52 }, 0, .9).hit.filter(h => h.site === 'chimes').length, 3);
 });
 
 test('the quiet page shows itself only to stillness', () => {
@@ -63,19 +64,60 @@ test('the dog smells the nearest page left; a save keeps what was found', () => 
   const { wild } = play({ x: 0, z: 0 });
   assert.equal(wild.scent({ x: 0, z: 0 }), sites.leaves);
   wild.restore({ found: ['leaves', 'chimes', 'nonsense'] });
-  assert.equal(wild.found, 2); assert.ok(wild.cleared && wild.isRung(2));
+  assert.equal(wild.found, 2); assert.ok(wild.place('leaves').open && wild.place('chimes').rung.has(2));
   assert.equal(wild.scent({ x: 30, z: 0 }), sites.vent);
   assert.equal(wild.scent({ x: 500, z: 0 }), null);
 });
 
-test('every world seed gets all five secrets, apart, on ground chaos barely moves', () => {
+const lone = (id, site, extra = {}) => { const wild = createWildMagic({ sites: { [id]: { x: 0, z: 0, ...site } }, groundAt: () => 0 });
+  const wait = (seconds, at = { x: 90, z: 90 }, chaos = .3) => { let taken = null; for (let t = 0; t < seconds; t += .05) taken = wild.update(.05, { position: { ...at, y: 2.05 }, grounded: true }, chaos).taken ?? taken; return taken; };
+  return { wild, wait, ...extra }; };
+const posts = [0, 1, 2].map(i => ({ x: Math.cos(i * 2.1) * 5, z: Math.sin(i * 2.1) * 5 }));
+const aim = p => Math.atan2(-p.x, -p.z), middle = { x: 0, z: 0 };
+
+test('Heart: calm gales feed the three fires, and one wild gale blows out what it touches', () => {
+  const { wild, wait } = lone('urns', { posts });
+  for (const i of [0, 1]) { wild.cast(middle, aim(posts[i]), .05); wait(1); }
+  assert.equal(wild.place('urns').rung.size, 2);
+  wild.cast(middle, aim(posts[0]), .9); wait(1); assert.ok(!wild.place('urns').rung.has(0));
+  for (const i of [0, 1, 2]) { wild.cast(middle, aim(posts[i]), .05); wait(1); }
+  assert.equal(wait(.2, middle), 'urns');
+});
+test('Spade: the bells answer only shortest to tallest', () => {
+  const { wild, wait } = lone('bells', { posts }), ring = i => { wild.cast(middle, aim(posts[i]), .05); wait(1); };
+  ring(0); ring(2); assert.equal(wild.place('bells').rung.size, 0, 'out of turn: silent again');
+  for (const i of [0, 1, 2]) ring(i);
+  assert.ok(wild.place('bells').open);
+});
+test('Diamond: three calm gales turn the vane onto its crystal, where the page is', () => {
+  const { wild, wait } = lone('vane', { angle: 0, crystal: { x: 0, z: 6 } }), from = { x: 0, z: 5 };
+  for (let i = 0; i < 3; i++) { assert.ok(!wild.place('vane').open); wild.cast(from, 0, .05); wait(1); }
+  assert.ok(wild.place('vane').open);
+  assert.equal(wait(.2, middle), null); assert.equal(wait(.2, { x: 0, z: 6 }), 'vane');
+});
+test('Clover: the page is where the seeds come down, once they have', () => {
+  const land = { x: 24, z: 0 }, { wild, wait } = lone('dandelion', { land });
+  wild.cast({ x: 0, z: 5 }, 0, .05); assert.equal(wait(1, land), null);
+  assert.equal(wait(SEEDS.drift, land), 'dandelion');
+});
+test('a gale thrown from a floor far above touches nothing below; the wind leans only in the kingdoms', () => {
+  const { wild } = lone('sand', {});
+  assert.deepEqual(wild.cast({ x: 0, y: 32, z: 3 }, 0, .9).hit, []);
+  assert.equal(wild.scent({ x: 20, z: 0 }), null); assert.ok(wild.lean({ x: 20, z: 0 })); assert.equal(wild.lean({ x: 4, z: 0 }), null);
+});
+
+test('every world seed gets all seventeen pages, apart, each in its own kingdom, on ground chaos barely moves', () => {
   globalThis.history = { replaceState() {} };
   let worst = 0;
   for (let seed = 1000; seed < 1040; seed++) {
     globalThis.location = { search: `?seed=${seed}` };
     const world = createWorld({ scene: {}, state: { chaos: 0 }, player: { position: { x: 0, z: 0 } }, onChunk() {} });
-    const placed = placeWild(world, (x, z) => world.isLandmarkArea(x, z) || world.isPathArea(x, z)), spots = Object.values(placed);
-    assert.equal(createWildMagic({ sites: placed, groundAt: () => 0 }).total, 5, `seed ${seed}`);
+    const heartIn = p => world.heart.local(p).side < 66; // the city wall; the buildings themselves are only known in the game
+    const placed = placeWild(world, (x, z) => { const kind = world.biomeAt(x, z).kind;
+      return world.isPathArea(x, z) || (['hub', 'trees'].includes(kind) && world.isLandmarkArea(x, z)) || (kind === 'pillars' && world.diamond.decorFree(x, z, 3)) || (kind === 'crystals' && heartIn({ x, z })); }, wildAreas(world));
+    const wild = createWildMagic({ sites: placed, groundAt: () => 0 }), spots = Object.values(placed);
+    assert.equal(wild.total, 17, `seed ${seed}: ${Object.keys(SITES).filter(id => !placed[id])}`);
+    for (const [id, s] of Object.entries(placed)) assert.equal(regionOf(world.biomeAt(s.x, s.z).kind), SITES[id].region, `${id}, seed ${seed}`);
     spots.forEach((a, i) => spots.slice(i + 1).forEach(b => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= 15)));
     for (const s of spots) worst = Math.max(worst, Math.abs(world.heightAt(s.x, s.z, .95) - world.heightAt(s.x, s.z, .06)));
   }

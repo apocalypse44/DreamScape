@@ -262,6 +262,7 @@ export function createSpade({ scene, world, onReady, notify, onChapterComplete, 
     root, obstacles, platforms, colliders, castle, story, echo:echo.model, campaign:campaign.model,
     openGate: () => campaign.openGate(),
     // While the archive chest's sigil hovers: where the player's hands reach.
+    get atChest() { return !chestPrompt.hidden; }, // E opens it, so E must not call the wisps too
     get reachAt() { return archiveChest.reachAt; },
     get streaming(){return {pending:preparation.pending,prepared:preparation.completed};},
     isInsideCastle: isInsideSpadeCastle,

@@ -75,7 +75,7 @@ function animateFallback(body, dt) {
 // About 2 m from the Keeper's post (encounters.js, east of the tower), close enough for her to pet it now and then.
 const HOME = { x: SHRINE.x + 4.6, z: SHRINE.z + 1.6 };
 
-const FOLLOW_RANGE = 330; // the kingdoms begin at 350 m
+export const FOLLOW_RANGE = 290; // the kingdoms begin at 350 m; Nim waits at Clover's gate, 318 m out
 
 export function createCompanion({ scene, camera, renderer, state, player, quest, surfaceAt, navigation = null, scent = () => null }) {
   // The surface at the player's level (the ember slab climb), not the ground under it.

@@ -11,8 +11,8 @@ restarts the whole story, so the scene can play again.
 
 The game saves itself every few seconds in the browser; the home screen then offers **Continue** and
 **New Game**. Links with `?start`, `?scene`, `?unlock` or `?playtest` never load or write a save.
-**Click** throws a gale (in Spade it calls the wisps). Five lost pages are hidden around the Grimoire
-Tower; in calm, your dog leads you to the nearest one.
+**Click** throws a gale. Seventeen lost pages are hidden: five around the Grimoire Tower, where your dog
+leads you to the nearest one in calm, and three in each kingdom, where the wind leans toward them.
 
 After all three embers finish flying into the shrine, a second scene extinguishes
 the hound's fire and restores the dog. The shrine keeper explains the Triad's stolen

@@ -2,6 +2,7 @@
 // basic controls. Reads the same live state as the grimoire journal. Click the icon or press H; when
 // the step changes it opens by itself for a few seconds, as a tip.
 import { grimoireQuests } from '../models/grimoireJournal.js';
+import { REGIONS } from '../models/wildMagic.js';
 
 const PEEK = 9; // seconds a new step's tip stays open
 const KEY = /\b(Shift|Space|[EQFMGVX])\b/g; // single capitals the hints use for keys
@@ -9,12 +10,14 @@ const escape = text => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const withKeys = text => escape(text).replace(KEY, '<kbd>$1</kbd>');
 const CONTROLS = [
   ['W A S D', 'Move'], ['Shift', 'Run (stirs chaos)'], ['Space', 'Jump'],
-  ['Click', 'Throw a gale (in Spade: call the wisps)'], ['E', 'Call the wisps · talk · use · pet'], ['Q', 'Push the wisps away (stirs chaos)'], ['F', 'Call the wisps back'],
+  ['C', 'Sneak (calms you)'], ['Click', 'Throw a gale'], ['E', 'Talk · use · pet · in Spade, call the wisps'],
+  ['Q', 'In Spade, push the wisps · in Heart, the Tide Hook'], ['F', 'In Spade, call the wisps back'],
+  ['V X', 'In Diamond, fit or lift a relay piece'], ['L', 'In Clover, study how the roots grow'], ['B', 'In Heart, light the spirit’s path'],
   ['G', 'Mana surge into Chaos'], ['M', 'Map and journal'], ['T', 'Show or hide the route'], ['N', 'Music on or off'],
   ['1–5', 'Demo: jump to the tower or a kingdom gate'], ['I', 'Hide side panels'], ['R', 'Hold to restart the whole story'],
 ];
 
-export function createHelpPanel({ quest, spade, clover, heart, diamond, state, finale = null, wild = null }) {
+export function createHelpPanel({ quest, spade, clover, heart, diamond, state, finale = null, wild = null, region = () => 'hub' }) {
   const button = document.createElement('button');
   button.id = 'helpButton'; button.type = 'button';
   button.setAttribute('aria-label', 'What to do next (H)'); button.setAttribute('aria-expanded', 'false');
@@ -65,7 +68,8 @@ export function createHelpPanel({ quest, spade, clover, heart, diamond, state, f
       if ((poll -= dt) > 0) return;
       poll = 0.5;
       if (wild) {
-        const text = `LOST PAGES ${wild.found}/${wild.total} · ${wild.complete ? 'THE WIND RUNS WITH YOU' : 'HIDDEN AROUND THE TOWER · FOLLOW YOUR DOG WHEN CALM'}`;
+        const here = region(), set = wild.region(here);
+        const text = `LOST PAGES · ${REGIONS[here]} ${set.found}/${set.total} · ALL ${wild.found}/${wild.total}${set.complete ? '' : here === 'hub' ? ' · FOLLOW YOUR DOG WHEN CALM' : ' · FOLLOW THE WIND WHEN CALM'}`;
         if (pagesEl.textContent !== text) pagesEl.textContent = text;
       }
       const task = current(), step = `${task.id}:${task.hint}`, progress = task.done ? 'Done' : task.progress;

@@ -17,7 +17,7 @@ import { createCameraController } from './camera.js';
 import { createTravelerCharacter } from '../rendering/travelerCharacter.js';
 import { createQuest, SHRINE } from '../models/quest.js';
 import { createShrine } from '../rendering/shrine.js';
-import { createCompanion } from '../rendering/companion.js';
+import { createCompanion, FOLLOW_RANGE as TOWER_LAND } from '../rendering/companion.js';
 import { createProps } from '../rendering/props.js';
 import { createNPCs, VILLAGERS } from '../rendering/npc.js';
 import { createWaterfall } from '../rendering/waterfall.js';
@@ -78,7 +78,8 @@ import { settings } from '../models/settings.js';
 import { askPractice, openLab } from '../views/homeScreen.js';
 import { takeSnapshot, applySnapshot, pendingBoss } from '../models/saveGame.js';
 import { createQuality, isSoftware } from '../rendering/quality.js';
-import { createWildMagic, placeWild, LOST_PAGES } from '../models/wildMagic.js';
+import { createWildMagic, placeWild, regionOf, LOST_PAGES, REGIONS, SITES } from '../models/wildMagic.js';
+import { wildAreas } from '../models/wildAreas.js';
 import { createWildMagicView } from '../rendering/wildMagic.js';
 
 export function startGame(ui, { testStartId = null, playtest = null, saves = null, saved = null } = {}) {
@@ -202,10 +203,20 @@ export function startGame(ui, { testStartId = null, playtest = null, saves = nul
   const diamondSigns = buildDiamondSigns({ scene, kingdom: world.diamond, surfaceHeight: world.surfaceHeight });
   shrine.colliders.push(...diamondQuarry.colliders, ...diamondKingdom.colliders, ...diamondRoyal.colliders, ...diamondDustward.colliders, ...diamondStockade.colliders, ...diamondRow.colliders, ...diamondSiege.colliders, ...diamondSigns.colliders, ...world.diamond.bridge.rails);
   // --- end Diamond chapter ---
-  // The Tower's wind magic and lost pages, clear of the paths, the ember climb and everyone's spot.
-  const wild = createWildMagic({ groundAt: world.surfaceHeight, sites: placeWild(world, (x, z) => world.isLandmarkArea(x, z) || world.isPathArea(x, z) ||
-    shrine.colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.radius + 6) || quest.platforms.some(p => Math.hypot(p.x - x, p.z - z) < 9) ||
-    quest.embers.some(e => Math.hypot(e.x - x, e.z - z) < 12) || VILLAGERS.some(({ home: [hx, hz] }) => Math.hypot(hx - x, hz - z) < 7)) });
+  // Wind magic and lost pages, at the Tower and in every kingdom: clear of paths, the ember climb, buildings and everyone's spot.
+  const built = [...spade.platforms, ...tidewell.platforms, ...heart.platforms, ...clover.platforms, ...livingRoad.platforms, ...skyIsland.platforms, ...heavenly.platforms, ...waterfall.platforms];
+  const covers = (p, x, z, pad) => p.contains ? p.contains(x, z, pad) : Math.abs(x - p.x) < (p.width ?? 0) / 2 + pad && Math.abs(z - p.z) < (p.depth ?? 0) / 2 + pad;
+  const wildBlocked = (x, z, radius) => {
+    const taken = shrine.colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.radius + Math.max(6, radius + 3)) || VILLAGERS.some(({ home: [hx, hz] }) => Math.hypot(hx - x, hz - z) < radius + 7);
+    if (taken || world.isPathArea(x, z)) return true;
+    if (Math.hypot(x, z) < world.kingdomStart) return world.isLandmarkArea(x, z) || quest.platforms.some(p => Math.hypot(p.x - x, p.z - z) < 9) || quest.embers.some(e => Math.hypot(e.x - x, e.z - z) < 12);
+    const kind = biomeAt(x, z).kind;
+    return (kind === 'trees' && world.isLandmarkArea(x, z)) || (kind === 'pillars' && world.diamond.decorFree(x, z, radius + 3)) ||
+      gates.gates.some(g => Math.hypot(g.x - x, g.z - z) < 14) || diamond.blockers.some(b => Math.hypot(b.x - x, b.z - z) < radius + 5) || built.some(p => covers(p, x, z, radius + 3));
+  };
+  const wild = createWildMagic({ groundAt: world.surfaceHeight, sites: placeWild(world, wildBlocked, wildAreas(world)) });
+  const wildSpots = Object.values(wild.sites).flatMap(s => [s, ...(s.posts ?? []), s.land, s.crystal].filter(Boolean));
+  world.keepClear.push(...wildSpots); // no scattered crystal clusters there either
   const wildView = createWildMagicView({ scene, model: wild, groundAt: world.surfaceHeight });
   shrine.colliders.push(...wildView.colliders);
   const platforms = [...quest.platforms, ...waterfall.platforms, ...clover.platforms, ...heart.platforms, ...tidewell.platforms, ...skyIsland.platforms, ...heavenly.platforms, ...spade.platforms, ...livingRoad.platforms, world.diamond.bridge.platform];
@@ -222,7 +233,7 @@ export function startGame(ui, { testStartId = null, playtest = null, saves = nul
     obstacles: groundObstacles, version: () => world.terrainVersion, shrine: SHRINE });
   const worldMap = createWorldMap({ world, player, state, quest, spade, clover: livingRoad.model, heart: heart.model, diamond: diamond.model, inventory, companion, navigation, gates: gates.gates, canvas: renderer.domElement,
     diamondLocations: diamondMapLocations(world.diamond), hasBlade: () => !!bosses?.won.has('morcant'), finale: finaleState }); // the sigil-blade, forged when Morcant falls
-  const help = createHelpPanel({ quest, spade, clover: livingRoad.model, heart: heart.model, diamond: diamond.model, state, finale: finaleState, wild });
+  const help = createHelpPanel({ quest, spade, clover: livingRoad.model, heart: heart.model, diamond: diamond.model, state, finale: finaleState, wild, region: () => regionOf(biomeAt(player.position.x, player.position.z).kind) });
   const houndScene = createHoundCutscene({ camera, state, player, companion, keys, pointerButtons, terrainHeight, canvas: renderer.domElement,
     getKeeper: () => encounters?.keeper,
     onCureComplete() {
@@ -246,7 +257,7 @@ export function startGame(ui, { testStartId = null, playtest = null, saves = nul
   pages = createGrimoirePages({ scene, camera, state, keys, player, canvas: renderer.domElement,
     clearance: (from, dir, far) => viewCamera.clearance(from, dir, far) }); // viewCamera is made further down; called only when a page plays
   for (const from of ['nim', 'gate']) cloverScenes.define(from === 'nim' ? 'heart-quake' : 'heart-quake-gate', heartVisionShot({ model: heart.model, terrainHeight, from }));
-  props = createProps({ scene, world, blockers: () => [...quest.platforms, ...quest.embers, ...wayfinding.colliders, ...gates.gates, ...VILLAGERS.map(({ home: [x, z] }) => ({ x, z })), ...towerPlaza.colliders, ...Object.values(wild.sites), ...(wild.sites.chimes?.posts ?? []), ...diamond.blockers], onReady: root => atmosphere?.prepare?.(root) });
+  props = createProps({ scene, world, blockers: () => [...quest.platforms, ...quest.embers, ...wayfinding.colliders, ...gates.gates, ...VILLAGERS.map(({ home: [x, z] }) => ({ x, z })), ...towerPlaza.colliders, ...wildSpots, ...diamond.blockers], onReady: root => atmosphere?.prepare?.(root) });
   // Where an NPC must not stand: ground obstacles (not other NPCs) and solid structures at ground level.
   let npcObstacles = [], npcObstaclesAt = -Infinity;
   const npcBlocked = (x, z) => {
@@ -383,8 +394,9 @@ export function startGame(ui, { testStartId = null, playtest = null, saves = nul
         });
     } });
   encounters = createEncounters({ scene, camera, renderer, world, state, keys, player, quest, shrine, companion,
+    // Petting belongs to the Tower's land: in the kingdoms, and for Nim at Clover's gate, E already talks, opens and calls wisps.
     // E at a Sky Garden gateway travels instead of petting.
-    isInputActive: () => state.locked && !state.cinematic && !houndScene.active && !bosses.busy && !skyIsland.journey.atDoor(player.position) &&
+    isInputActive: () => Math.hypot(player.position.x, player.position.z) < TOWER_LAND && state.locked && !state.cinematic && !houndScene.active && !bosses.busy && !skyIsland.journey.atDoor(player.position) &&
       !world.heart.ownsArea(player.position) && !livingRoad.model.ownsArea(player.position) && !livingRoad.atInteraction(player.position),
     // NPCs keep out of landmarks and anything the player collides with (shrine tower, trees, rocks).
     blocked: (x, z) => world.isLandmarkArea(x, z) ||
@@ -401,7 +413,7 @@ export function startGame(ui, { testStartId = null, playtest = null, saves = nul
     const strike = spade.campaign.strikeTarget(player.position, state.chaos);
     if (keys.has("KeyF")) mode = "recall";
     else if (keys.has("KeyQ") || pointerButtons.has(2)) mode = strike ? "strike" : "repel";
-    else if (keys.has("KeyE") || pointerButtons.has(0)) mode = "attract";
+    else if (keys.has("KeyE") && !spade.atChest) mode = "attract"; // the left button is the gale, everywhere
     // Gathering the swarm calms the world; scattering it stirs chaos.
     if (insideSwarmWorld && mode === "attract") state.chaos -= 0.12 * dt;
     if (insideSwarmWorld && (mode === "repel" || mode === "strike")) state.chaos += 0.2 * dt;
@@ -461,7 +473,7 @@ export function startGame(ui, { testStartId = null, playtest = null, saves = nul
 
   // Demo travel (keys 1-5): the tower, or 8 m in front of a kingdom gate facing in.
   createDemoSpawns({
-    isAvailable: () => !houndScene.active,
+    isAvailable: () => !houndScene.active && !bosses.busy && !state.cinematic && !state.mapOpen, // in a fight 1–4 cast spells
     spawn(index) {
       let x = 0, z = 0, yaw = 0;
       const gate = gates.gates[index - 1];
@@ -526,16 +538,18 @@ export function startGame(ui, { testStartId = null, playtest = null, saves = nul
     warning.hidden = false;
   }
 
-  // Click throws a gale (models/wildMagic.js) wherever the mouse has no other job: not in Spade, where it calls the wisps.
+  // Click throws a gale (models/wildMagic.js) anywhere in the open world.
   const galePoint = new THREE.Vector3(), wildPrompt = document.createElement('aside');
   wildPrompt.className = 'clover-action'; wildPrompt.hidden = true; wildPrompt.setAttribute('role', 'status'); document.body.append(wildPrompt);
-  let galePose = 0, clicked = false, smelled = false;
+  let galePose = 0, clicked = false, smelled = false, leanIn = 3, leaned = false;
   // Latched by the event, not polled: at low frame rates a quick click can start and end between two frames.
   document.addEventListener('mousedown', event => { if (event.button === 0 && state.locked && !state.cinematic) clicked = true; });
   function updateWild(dt, free) {
-    const cast = clicked; clicked = false;
+    const region = regionOf(biomeAt(player.position.x, player.position.z).kind);
+    const cast = clicked && (wild.ready || !free); // a click while the gale recovers is kept, and thrown the moment it is ready
+    if (cast) clicked = false;
     galePose = Math.max(0, galePose - dt);
-    if (free && cast && biomeAt(player.position.x, player.position.z).kind !== 'wisps') {
+    if (free && cast) {
       const thrown = wild.cast(player.position, state.yaw, state.chaos);
       if (thrown) {
         wildView.cast(player.position, state.yaw, thrown); galePose = .4;
@@ -548,15 +562,28 @@ export function startGame(ui, { testStartId = null, playtest = null, saves = nul
       if (taken) {
         const page = LOST_PAGES[taken];
         wildView.taken(player.position); earn(.15, `LOST PAGE ${wild.found}/${wild.total}`);
+        const here = SITES[page.site ?? taken].region, set = wild.region(here);
         playtest?.note('lost-page', { page: taken });
         toast(`${page.title} · ${page.text}`);
-        if (wild.complete) { mana.set(1); toast(`ALL ${wild.total} LOST PAGES FOUND · THE WIND NOW RUNS WITH YOU`, 6000); }
+        if (set.complete) {
+          mana.set(1);
+          toast(wild.complete ? `ALL ${wild.total} LOST PAGES FOUND · THE WHOLE WORLD’S WIND RUNS WITH YOU` : here === 'hub' ? 'EVERY PAGE OF THE TOWER FOUND · THE WIND NOW RUNS WITH YOU'
+            : `EVERY PAGE OF ${REGIONS[here]} FOUND · ITS WIND TAKES YOUR SIDE WHEN YOU RUN HERE`, 6000);
+        }
       }
       if (companion.sniffing && !smelled) { smelled = true; toast('YOUR DOG SMELLS SOMETHING · FOLLOW IT', 5000); }
+      // The dog stays in the Tower's land. In the kingdoms the wind itself leans toward the nearest page, when calm.
+      const to = state.chaos < .4 && (leanIn -= dt) <= 0 ? wild.lean(player.position) : null;
+      if (leanIn <= 0) leanIn = 5;
+      if (to) {
+        wildView.lean(player.position, to);
+        if (!leaned) { leaned = true; toast('THE WIND LEANS TOWARD SOMETHING · FOLLOW IT WHILE CALM', 5000); }
+      }
     }
-    const hint = free ? wild.hint(player.position, state.chaos) : null;
+    let hint = free ? wild.hint(player.position, state.chaos) : null;
+    if (hint && [...document.querySelectorAll('.clover-action')].some(el => el !== wildPrompt && !el.hidden)) hint = null; // the story's prompt goes first
     wildPrompt.hidden = !hint; if (hint && wildPrompt.textContent !== hint) wildPrompt.textContent = hint;
-    wildView.update(dt, player, world.terrainVersion, player.grounded && Math.hypot(player.velocity.x, player.velocity.z) > 12);
+    wildView.update(dt, player, world.terrainVersion, player.grounded && Math.hypot(player.velocity.x, player.velocity.z) > 12, region);
   }
 
   // Autosave (models/saveGame.js): every few seconds while the traveller stands free, so no scene, page or fight is

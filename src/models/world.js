@@ -22,6 +22,7 @@ export function createWorld({ scene, state, player, onChunk }) {
   params.set('seed', seed);
   history.replaceState(null, '', `?${params}`);
   const chunks = new Map();
+  const keepClear = []; // spots game.js adds before the first chunk: no scattered decor within 8 m
   let formed = 0;
   let terrainVersion = 0;
   // Four kingdoms around a large neutral centre; each kingdom starts KINGDOM_START metres out.
@@ -217,7 +218,7 @@ export function createWorld({ scene, state, player, onChunk }) {
       const wx = cx * CHUNK_SIZE + x;
       const wz = cz * CHUNK_SIZE + z;
       if (cloverArea(wx, wz, 5) || skyLakeArea(wx, wz) || spadeArea(wx, wz, 6) ||
-        livingRoadArea(wx, wz, 5) || heart.ownsArea({ x: wx, z: wz }, 8) || diamond.decorFree(wx, wz, 2)) return;
+        livingRoadArea(wx, wz, 5) || heart.ownsArea({ x: wx, z: wz }, 8) || diamond.decorFree(wx, wz, 2) || keepClear.some(p => Math.hypot(p.x - wx, p.z - wz) < 8)) return;
       const kind = biomeAt(wx, wz).kind;
       if (kind === "hub" || kind === "trees" || kind === "wisps" || kind === "crystals") return; // these kingdoms have authored dressing (Heart: Tidewell)
       const y = terrainHeight(wx, wz);
@@ -406,7 +407,7 @@ export function createWorld({ scene, state, player, onChunk }) {
     terrainVersion++;
   }
 
-  return { seed, kingdomStart: KINGDOM_START, quarry, heart, diamond, chunks, hash, noise, biomeAt, terrainHeight, surfaceHeight, heightAt, updateChunks, updateTerrain, reset, setHeartCrater,
+  return { seed, keepClear, kingdomStart: KINGDOM_START, quarry, heart, diamond, chunks, hash, noise, biomeAt, terrainHeight, surfaceHeight, heightAt, updateChunks, updateTerrain, reset, setHeartCrater,
     isPathArea: (x, z) => plazaPathArea(x, z) || cloverApproach(x, z),
     isLandmarkArea: (x, z) => waterfallArea(x, z, 8) || ridgeArea(x, z, 4) || cloverArea(x, z, 5) || skyLakeArea(x, z) || spadeArea(x, z, 6) || livingRoadArea(x, z, 5) || heart.ownsArea({ x, z }, 4) || diamond.area(x, z),
     get formed() { return formed; },
