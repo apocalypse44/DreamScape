@@ -2,6 +2,8 @@
 import { LANTERN_SITES, WARD, CASTLE_DOOR, createSpadeCampaign } from '../models/spadeCampaign.js';
 import { spadeHeight, spadeOutline } from '../models/spade.js';
 import { Burst, addShake, sfx } from './fx.js';
+import { castleDoor } from './spadeInterior.js';
+import { masonryMaterial } from './masonry.js';
 import { createBorderAnchor } from './borderAnchor.js';
 
 const DARK = new THREE.Color(0x2c2540), LIT = new THREE.Color(0xd9c8ff);
@@ -13,8 +15,6 @@ const DOOR_REPEAT = 12;      // seconds before the message can repeat
 
 // Two iron-bound leaves hinged at the doorway's sides, each carrying the spade crest.
 function buildDoors(root) {
-  const wood = new THREE.MeshStandardMaterial({ color: 0x2f2530, roughness: 0.85, flatShading: true });
-  const iron = new THREE.MeshStandardMaterial({ color: 0x6b6f86, roughness: 0.5, metalness: 0.6 });
   const crest = new THREE.MeshBasicMaterial({ color: 0xc4acff });
   const leafW = CASTLE_DOOR.depth / 2, height = CASTLE_DOOR.top - CASTLE_DOOR.bottom;
   const crestGeometry = new THREE.ShapeGeometry(spadeOutline(), 12);
@@ -22,16 +22,10 @@ function buildDoors(root) {
     const hinge = new THREE.Group();
     hinge.position.set(CASTLE_DOOR.x, CASTLE_DOOR.bottom, side * leafW);
     const along = -side * leafW / 2; // leaf runs from its hinge toward the centre line
-    const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.35, height, leafW - 0.05), wood);
-    leaf.position.set(0, height / 2, along);
-    hinge.add(leaf);
-    for (const y of [1.6, height / 2, height - 1.6]) {
-      const band = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.28, leafW - 0.1), iron);
-      band.position.set(0, y, along); hinge.add(band);
-    }
+    hinge.add(new THREE.Mesh(castleDoor(height, leafW - .04, side), masonryMaterial()));
     const emblem = new THREE.Mesh(crestGeometry, crest);
     emblem.scale.setScalar(0.32); emblem.rotation.y = Math.PI / 2;
-    emblem.position.set(0.22, height * 0.58, along); hinge.add(emblem);
+    emblem.position.set(0.27, height * 0.58, along); hinge.add(emblem);
     root.add(hinge);
     return { hinge, side };
   });

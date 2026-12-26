@@ -1,3 +1,4 @@
+import { addOutline, addRim } from './outline.js';
 import { loadModel, loadModelAsset } from './models.js';
 import { cloneSkinned, poseSafeBounds, skipStillPoses } from './anim.js';
 import { createTravelerFace } from './travelerFace.js';
@@ -39,7 +40,7 @@ export function createPerson({ name, height = 1.75, colors = null }) {
     ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
     const looks = {}, material = (skinning, glowing) => looks[`${skinning}${glowing}`] ||= glowing
       ? new THREE.MeshBasicMaterial({ vertexColors: true, skinning, toneMapped: false })
-      : new THREE.MeshToonMaterial({ vertexColors: true, skinning, gradientMap: ramp, side: THREE.DoubleSide });
+      : addRim(new THREE.MeshToonMaterial({ vertexColors: true, skinning, gradientMap: ramp, side: THREE.DoubleSide }));
     let style = null, palette = null;
     object.traverse(o => { if (o.userData?.face) style = o.userData.face; if (o.userData?.palette) palette = o.userData.palette; });
     object.traverse(o => {
@@ -53,6 +54,7 @@ export function createPerson({ name, height = 1.75, colors = null }) {
     });
     const skeletons = new Set(); object.traverse(o => { if (o.isSkinnedMesh) skeletons.add(o.skeleton); });
     markPosed = skipStillPoses(skeletons, root);
+    addOutline(object);
     mood = style?.mood ?? null; // a character's resting expression (e.g. the Triad's glare)
     neck.sort((a, b) => (a.name === 'Head') - (b.name === 'Head'));
     person.mixer = new THREE.AnimationMixer(object); person.loaded = true;

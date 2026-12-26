@@ -2,8 +2,11 @@
 // scrap shacks across the east lowland, smelter chimneys trailing smoke, overseer watchtowers flying
 // royal gold, the Tithe Yard where every crystal is weighed and taken, a rail cart hauling the tithe
 // up the causeway to the enclave, and dust in the air. Up on the mesa the same particles glitter.
+import { createMason, masonryMaterial, PAINT } from './masonry.js';
+import { repaint } from './repaint.js';
 import { loadModel } from './models.js';
 import { DIAMOND_BASE, DUSTWARD, STOCKADE, BARRACKS, TITHE_YARD, CAUSEWAY, CITADEL_TOP } from '../models/diamond.js';
+import { pennant } from './signs.js';
 
 const WALLS = [0x6b5a45, 0x7a6650, 0x5c4f42, 0x8a7458, 0x4f4a44, 0x655a4c];
 const ROOFS = [0x8a4b2a, 0x6e6e6e, 0x4b6a80, 0x7a5a3a, 0x9a6a3a, 0x5a5550];
@@ -18,6 +21,28 @@ const CLUTTER = [['props', 'Barrel', 1], ['props', 'Crate_Wooden', 0.8], ['props
 const PARTICLES = 'assets/kenney_particle-pack/PNG (Transparent)/';
 const STEEL = 'assets/CorrugatedSteel005_1K-JPG/CorrugatedSteel005_1K-JPG_';
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+
+/** One shack, 1 x 1 x 1 with its foot at 0 and its door on +z: scrap boards, posts, a lit window, tin patches. */
+export function shackGeometry(seed) {
+  const m = createMason({ seed }), W = 4, H = 2.6, D = 3.5, W1 = [1, 1, 1], at = m.rnd() < .5 ? -1 : 1;
+  m.sides(W, D, (w, side) => {
+    const a = w / 2, n = Math.round(w / .4), b = w / n;
+    m.quad([-a, 0, 0], [a, 0, 0], [a, H, 0], [-a, H, 0], W1, [.2, .2, .3, .3]);
+    for (let i = 0; i < n; i++) {
+      const x = -a + i * b, k = .7 + m.rnd() * .7, y = m.rnd() * .12, t = H - m.rnd() * .1, z = .02 + m.rnd() * .03;
+      if (!side && x + b > at * .85 - .5 && x < at * .85 + .5) { m.quad([x, 1.85, z], [x + b, 1.85, z], [x + b, t, z], [x, t, z], W1, [k, k, k, k]); continue; } // over the door
+      m.quad([x + .015, y, z], [x + b - .015, y, z], [x + b - .015, t, z], [x + .015, t, z], W1, [k * .6, k * .65, k * 1.1, k]);
+    }
+    if (side === 0) {
+      m.box(at * .85 - .55, 0, .05, .13, 1.95, .14, W1, 1, .7); m.box(at * .85 + .55, 0, .05, .13, 1.95, .14, W1, 1, .7); m.box(at * .85, 1.85, .06, 1.3, .14, .18, W1, 1, .8);
+      m.quad([at * .85 - .5, 0, .01], [at * .85 + .5, 0, .01], [at * .85 + .5, 1.85, .01], [at * .85 - .5, 1.85, .01], W1, [.06, .06, .1, .1]);
+      m.quad([-at * 1 - .35, 1.05, .07], [-at * 1 + .35, 1.05, .07], [-at * 1 + .35, 1.65, .07], [-at * 1 - .35, 1.65, .07], [6, 2.6, .8]); m.box(-at, .95, .08, .9, .09, .16, W1, 1, .6); m.box(-at, 1.05, .1, .05, .6, .04, W1, 1, .4);
+    } else if (m.rnd() < .8) { const x = (m.rnd() - .5) * w * .5, y = .4 + m.rnd(), k = .9 + m.rnd() * .5; m.at(x, y, .08, 0, () => m.box(0, 0, 0, .9, .8, .03, [1.1, 1.2, 1.35], 1, k), (m.rnd() - .5) * .3); } // a nailed patch
+    m.box(0, H * .55, .07, w, .1, .05, W1, 1, .6);
+  });
+  for (const x of [-1, 1]) for (const z of [-1, 1]) m.box(x * W / 2, 0, z * D / 2, .16, H, .16, W1, 1, .6);
+  return m.geometry().scale(1 / W, 1 / H, 1 / D);
+}
 
 // kingdom: world.diamond. surfaceHeight(x, z): drawn ground. player: the camera rig (for dust).
 export function buildDiamondDustward({ scene, kingdom, surfaceHeight }) {
@@ -51,24 +76,21 @@ export function buildDiamondDustward({ scene, kingdom, surfaceHeight }) {
     shacks.push({ ...p, w, d, h, yaw: into + Math.round(hash(v, u * 3) * 4) * Math.PI / 2 + (hash(u, v + 9) - 0.5) * 0.35, k: shacks.length });
   }
   const box = new THREE.BoxGeometry(1, 1, 1);
-  const wallMesh = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), shacks.length);
+  // Three shack designs, tinted and stretched per shack.
+  const designs = [5, 11, 23].map((seed, k) => { const mesh = new THREE.InstancedMesh(shackGeometry(seed), masonryMaterial(), Math.ceil((shacks.length - k) / 3)); mesh.castShadow = mesh.receiveShadow = true; root.add(mesh); return mesh; });
   // Corrugated tin roofs (ambientCG CorrugatedSteel005, CC0), tinted per shack: rust, tin, faded tarp.
   const steel = name => { const t = new THREE.TextureLoader().load(`${STEEL}${name}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); return t; };
   const roofMesh = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ map: steel('Color'), normalMap: steel('NormalGL'), roughness: 0.55, metalness: 0.45 }), shacks.length);
-  const doorMesh = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial({ color: 0x15100c }), shacks.length);
   shacks.forEach((s, i) => {
     const y = surfaceHeight(s.x, s.z);
-    dummy.position.set(s.x, y + s.h / 2 - 0.05, s.z); dummy.rotation.set(0, s.yaw, 0); dummy.scale.set(s.w, s.h, s.d); dummy.updateMatrix();
-    wallMesh.setMatrixAt(i, dummy.matrix); wallMesh.setColorAt(i, color.set(WALLS[i % WALLS.length]).multiplyScalar(0.85 + hash(i, 4) * 0.3));
+    dummy.position.set(s.x, y - 0.05, s.z); dummy.rotation.set(0, s.yaw, 0); dummy.scale.set(s.w, s.h, s.d); dummy.updateMatrix();
+    const walls = designs[i % 3], n = Math.floor(i / 3);
+    walls.setMatrixAt(n, dummy.matrix); walls.setColorAt(n, color.set(WALLS[i % WALLS.length]).convertSRGBToLinear().multiplyScalar(1.9 + hash(i, 4) * 0.7));
     dummy.position.set(s.x, y + s.h + 0.2, s.z); dummy.rotation.set(0.17 * (i % 2 ? 1 : -1), s.yaw, 0); dummy.scale.set(s.w + 0.7, 0.1, s.d + 0.9); dummy.updateMatrix();
     roofMesh.setMatrixAt(i, dummy.matrix); roofMesh.setColorAt(i, color.set(ROOFS[(i * 7) % ROOFS.length]));
-    const front = new THREE.Vector3(0, 0, s.d / 2 + 0.02).applyAxisAngle(new THREE.Vector3(0, 1, 0), s.yaw);
-    dummy.position.set(s.x + front.x, y + 0.85, s.z + front.z); dummy.rotation.set(0, s.yaw, 0); dummy.scale.set(0.9, 1.7, 0.05); dummy.updateMatrix();
-    doorMesh.setMatrixAt(i, dummy.matrix);
     colliders.push({ x: s.x, z: s.z, radius: Math.min(s.w, s.d) / 2 + 0.35 });
   });
-  wallMesh.castShadow = roofMesh.castShadow = true; wallMesh.receiveShadow = true;
-  root.add(wallMesh, roofMesh, doorMesh);
+  roofMesh.castShadow = true; root.add(roofMesh);
 
   // Kit clutter at every third shack's door (barrels, crates, buckets, carts, a cauldron, dead trees).
   const spots = shacks.filter(s => s.k % 3 === 0).map((s, n) => {
@@ -88,11 +110,12 @@ export function buildDiamondDustward({ scene, kingdom, surfaceHeight }) {
   // --- Smelter chimneys and their smoke. ---
   const smokeTexture = new THREE.TextureLoader().load(encodeURI(`${PARTICLES}smoke_04.png`));
   const smoke = [];
+  const soot = new THREE.MeshStandardMaterial({ color: 0x3d3430, roughness: 0.95 });
   for (const [u, v] of CHIMNEYS) {
     const p = kingdom.at(u, v), y = surfaceHeight(p.x, p.z);
-    const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.3, 11, 8), new THREE.MeshStandardMaterial({ color: 0x3d3430, roughness: 0.95 }));
+    const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.3, 11, 8), soot);
     stack.position.set(p.x, y + 5.5, p.z); stack.castShadow = true;
-    const hut = new THREE.Mesh(box, new THREE.MeshStandardMaterial({ color: 0x4a3d33, roughness: 0.95, flatShading: true }));
+    const hut = new THREE.Mesh(box, soot);
     hut.scale.set(5, 3.2, 4); hut.position.set(p.x + 2, y + 1.6, p.z); hut.rotation.y = into;
     const glow = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 0.1), new THREE.MeshBasicMaterial({ color: 0xff7a2e }));
     glow.position.set(p.x + 2, y + 0.9, p.z + 2.02); glow.rotation.y = into;            // furnace mouth
@@ -159,7 +182,7 @@ export function buildDiamondDustward({ scene, kingdom, surfaceHeight }) {
   // Royal banners on poles around the yard.
   for (const [x, z] of [[-11, -9], [11, -9], [-11, 9], [11, 9]]) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 6, 6), slate); pole.position.set(x, 3, z);
-    const banner = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.6, 1.2), gold); banner.position.set(x, 4.2, z + 0.65);
+    const banner = pennant('diamond', '', 1.25); banner.position.set(x, 5.8, z + 0.72); banner.rotation.y = Math.PI / 2;
     yard.add(pole, banner); yardBlock(x, z, 0.3);
   }
 
@@ -196,9 +219,11 @@ export function buildDiamondDustward({ scene, kingdom, surfaceHeight }) {
   dust.frustumCulled = false; root.add(dust);
   const DUST = new THREE.Color(0xb08a5a), GLITTER = [new THREE.Color(0xffffff), new THREE.Color(0xffe9a8), new THREE.Color(0xcfe9ff)];
 
+  repaint(root, new Map([[timber, { rgb: PAINT.timber, style: 'boards' }], [slate, { rgb: PAINT.ash, trim: PAINT.ashTrim }], [soot, { rgb: PAINT.brick, block: .9 }]]), { moving: new Set([beam, cart]) });
+
   let time = 0;
   return {
-    root, colliders,
+    root, colliders, moving: () => [beam, cart],
     update(dt, chaos, player) {
       time += dt;
       // Smoke rises, spreads and fades; chaos makes it thicker and faster.

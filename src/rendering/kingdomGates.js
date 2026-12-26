@@ -6,7 +6,9 @@
 import { CLOVER_GATE } from '../models/cloverTerrain.js';
 import { SPADE_GATE } from '../models/spade.js';
 import { trailPoint } from './props.js';
-import { fitText } from './canvasText.js';
+import { PAINT } from './masonry.js';
+import { repaint, mergeStill } from './repaint.js';
+import { signMaterial, pennant } from './signs.js';
 
 // Suit shapes (about 1 unit tall, centred)
 function heartShape(s = 1) {
@@ -65,51 +67,11 @@ const extrude = (shapes, depth) => new THREE.ExtrudeGeometry(shapes, {
   depth, bevelEnabled: true, bevelThickness: depth * 0.35, bevelSize: 0.04, bevelSegments: 2, curveSegments: 16,
 }).translate(0, 0, -depth / 2);
 
-// A name board drawn on a canvas; readable from both sides.
-function plaque(lines, { width, ink, ground, edge, height = width / 4 }) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024; canvas.height = Math.round(1024 * height / width);
-  const g = canvas.getContext('2d');
-  g.fillStyle = ground; g.fillRect(0, 0, canvas.width, canvas.height);
-  g.strokeStyle = edge; g.lineWidth = 14; g.strokeRect(14, 14, canvas.width - 28, canvas.height - 28);
-  g.lineWidth = 3; g.strokeRect(30, 30, canvas.width - 60, canvas.height - 60);
-  g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const big = Math.round(canvas.height * (lines.length > 1 ? 0.36 : 0.5));
-  g.font = `bold ${big}px Georgia, serif`;
-  fitText(g, lines[0], 512, canvas.height * (lines.length > 1 ? 0.4 : 0.52), 900); // inside the inner border
-  if (lines[1]) { g.font = `italic ${Math.round(big * 0.45)}px Georgia, serif`; fitText(g, lines[1], 512, canvas.height * 0.74, 900); }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.encoding = THREE.sRGBEncoding;
-  texture.anisotropy = 4;
-  const group = new THREE.Group();
-  for (const flip of [0, Math.PI]) {
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture }));
-    face.rotation.y = flip;
-    face.position.z = flip ? -0.11 : 0.11;
-    group.add(face);
-  }
-  group.add(new THREE.Mesh(new THREE.BoxGeometry(width + 0.2, height + 0.2, 0.2), new THREE.MeshStandardMaterial({ color: 0x2a2116, roughness: 0.9 })));
+// A name board, readable from both sides (signs.js draws the kingdom's design).
+function plaque(kingdom, lines, width, height) {
+  const group = new THREE.Group(), face = new THREE.PlaneGeometry(width, height), material = signMaterial(kingdom, lines, width, height);
+  for (const flip of [0, Math.PI]) { const side = new THREE.Mesh(face, material); side.rotation.y = flip; side.position.z = flip ? -.02 : .02; group.add(side); }
   return group;
-}
-
-// Banner cloth with the clover emblem, hanging from its top edge.
-export function banner(colour) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256; canvas.height = 640;
-  const g = canvas.getContext('2d');
-  g.fillStyle = '#163f24'; g.fillRect(0, 0, 256, 640);
-  g.fillStyle = colour; g.fillRect(0, 0, 256, 40); g.fillRect(0, 600, 256, 40);
-  g.strokeStyle = '#d8b25a'; g.lineWidth = 6; g.strokeRect(16, 52, 224, 536);
-  g.fillStyle = colour; g.font = 'bold 200px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('♣', 128, 300);
-  g.fillStyle = '#d8b25a'; g.font = 'bold 34px Georgia, serif'; fitText(g, 'CLOVER', 128, 480, 200);
-  // Swallow-tail cut at the bottom.
-  g.globalCompositeOperation = 'destination-out';
-  g.beginPath(); g.moveTo(0, 640); g.lineTo(128, 560); g.lineTo(256, 640); g.closePath(); g.fill();
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.encoding = THREE.sRGBEncoding;
-  const geometry = new THREE.PlaneGeometry(1.5, 3.75, 1, 6).translate(0, -1.875, 0); // pivot at the top
-  return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map: texture, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }));
 }
 
 export function createKingdomGates({ scene, world, onReady }) {
@@ -148,7 +110,7 @@ export function createKingdomGates({ scene, world, onReady }) {
       lantern.position.set(side * span, 9.05, 0);
       gate.add(pillar, base, band(2.2, 0.86), band(5.2, 0.8), band(7.6, 0.78), cap, lantern);
       animated.push({ object: lantern, bob: 0.12, phase: side });
-      const flag = banner('#8fe36b');
+      const flag = pennant('clover', 'CLOVER');
       flag.position.set(side * span, 7.4, 1.05); // hangs on the pillar's front face
       gate.add(flag);
       animated.push({ object: flag, sway: 0.08, phase: side * 1.7 });
@@ -167,21 +129,23 @@ export function createKingdomGates({ scene, world, onReady }) {
     emblem.position.y = 7.8 + span + 1.9; // the ring (radius 1.75) rests on the arch instead of sinking into it
     gate.add(emblem);
     animated.push({ object: emblem, spin: 0.35, bob: 0.15 });
-    const board = plaque(['CLOVER KINGDOM', 'Cliff Terraces · Sky Garden'], { width: 6.6, ink: '#e9d28c', ground: '#173a22', edge: '#d8b25a', height: 1.55 });
+    const board = plaque('clover', ['CLOVER KINGDOM', 'Cliff Terraces · Sky Garden'], 7.6, 1.9);
     board.position.y = 6.3;
-    gate.add(board);
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, 2 * span, 8), gold); bar.rotation.z = Math.PI / 2; bar.position.y = 7.32; // carries the board between the pillars
+    gate.add(board, bar);
     const threshold = new THREE.Mesh(new THREE.BoxGeometry(2 * span + 2.6, 0.35, 3.2), stone);
     threshold.position.y = -0.05;
     gate.add(threshold);
     for (const object of gate.children) object.castShadow = true;
+    repaint(gate, new Map([[stone, { rgb: PAINT.sage, trim: PAINT.sageTrim, block: 1.05, paved: true }]]));
     const at = CLOVER_GATE; // on the approach path, before the terraces rise; it stands on a level pad (cloverGround)
     place(gate, 'CLOVER KINGDOM', at.x, at.z, span, 1.1);
   }
 
   // Heart, Diamond, Spade: minimal obelisk gates
   const MINIMAL = [
-    { road: 1, name: 'HEART KINGDOM', shapes: () => heartShape(1.6), colour: 0xff6b6b, glow: 0xd8262b, stone: 0x5e2a2a, ink: '#ffd7d2', ground: '#3a1416' },
-    { road: 2, name: 'DIAMOND KINGDOM', shapes: () => diamondShape(1.6), colour: 0xffd36b, glow: 0xd89a1a, stone: 0x8a7550, ink: '#fff1c6', ground: '#3d2e12' },
+    { road: 1, name: 'HEART KINGDOM', shapes: () => heartShape(1.6), colour: 0xff6b6b, glow: 0xd8262b, stone: 0x5e2a2a, look: 'heart' },
+    { road: 2, name: 'DIAMOND KINGDOM', shapes: () => diamondShape(1.6), colour: 0xffd36b, glow: 0xd89a1a, stone: 0x8a7550, look: 'diamond' },
   ];
   for (const k of MINIMAL) {
     const gate = new THREE.Group();
@@ -198,15 +162,15 @@ export function createKingdomGates({ scene, world, onReady }) {
     }
     const lintel = new THREE.Mesh(new THREE.BoxGeometry(2 * half + 0.8, 0.35, 0.5), stone);
     lintel.position.y = 4.9;
-    const sign = plaque([k.name], { width: 5, ink: k.ink, ground: k.ground, edge: `#${k.colour.toString(16).padStart(6, '0')}`, height: 0.8 });
-    sign.position.y = 4.25;
+    const sign = plaque(k.look, [k.name], 5.6, 1.4);
+    sign.position.y = 4.05;
     gate.add(lintel, sign);
     if (k.name === 'DIAMOND KINGDOM') {
-      // A crystal arch over the obelisks with a gold rim, crowned by a brilliant-cut gem in a gold ring
+      // A sandstone arch over the obelisks with a gold rim, crowned by a brilliant-cut gem in a gold ring
       // and four small gems circling it in a halo.
       const crystal = new THREE.MeshStandardMaterial({ color: 0xf3e2b0, roughness: .25, metalness: .2, emissive: 0x8a6420, emissiveIntensity: .45, flatShading: true });
       const gold = new THREE.MeshStandardMaterial({ color: 0xe8b84a, roughness: .35, metalness: .7, emissive: 0x6a4a10, emissiveIntensity: .6 });
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(half, .38, 6, 28, Math.PI), crystal); arch.position.y = 5.05;
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(half, .42, 6, 28, Math.PI), stone); arch.position.y = 5.05;
       const rim = new THREE.Mesh(new THREE.TorusGeometry(half - .42, .09, 6, 28, Math.PI), gold); rim.position.y = 5.05;
       gate.add(arch, rim);
       const cut = new THREE.LatheGeometry([[0, -1.25], [.95, 0], [.8, .28], [.48, .45], [0, .45]].map(([r, y]) => new THREE.Vector2(r, y)), 8);
@@ -225,6 +189,7 @@ export function createKingdomGates({ scene, world, onReady }) {
       animated.push({ object: emblem, spin: 0.6, bob: 0.12 });
     }
     for (const object of gate.children) object.castShadow = true;
+    repaint(gate, new Map([[stone, k.road === 1 ? { rgb: PAINT.rose, trim: PAINT.roseTrim, block: 1.1 } : { rgb: PAINT.sand, trim: PAINT.sandTrim, block: 1.1 }]]));
     const at = trailPoint(world.noise, k.road, world.kingdomStart - 6);
     place(gate, k.name, at.x, at.z, half, 0.75);
   }

@@ -2,6 +2,8 @@
 // Built for load time: every kit model here is one the game already downloads (the fern is the one new, 13 KB),
 // the plaza, gate frame, lanterns, crystals, runes and petals are procedural, and repeated models are drawn as
 // InstancedMesh (one draw call per mesh of each model). One light: the gate lanterns.
+import { PAINT } from './masonry.js';
+import { repaint } from './repaint.js';
 import { loadModel } from './models.js';
 import { gateFrame, stoneMaterial } from './stonework.js';
 import { SANCTUM_FLOOR as FLOOR, PATH, PLAZA, GATE, STONES, CRYSTALS, TREES, LANTERNS, LOOKOUT, sanctumDressing, sanctumColliders } from '../models/cloverSanctum.js';
@@ -18,7 +20,7 @@ const ABOVE_CAP = { polygonOffset: true, polygonOffsetFactor: -17, polygonOffset
 const DECAL_Y = FLOOR + .027;
 
 export function createCloverSanctuary({ root, world, onReady }) {
-  const group = new THREE.Group(); group.name = 'Clover sanctum'; root.add(group);
+  const group = new THREE.Group(); group.name = 'Clover sanctum'; group.userData.ownMerge = true; root.add(group);
   const colliders = sanctumColliders();
   const stone = new THREE.MeshStandardMaterial({ color: 0x5d6a5a, roughness: .95, flatShading: true }); // the Clover gate's stone
   const moss = new THREE.MeshStandardMaterial({ color: 0x2f6b3c, roughness: .8, emissive: 0x0f3a18, emissiveIntensity: .5 });
@@ -131,7 +133,9 @@ export function createCloverSanctuary({ root, world, onReady }) {
     if (inside && !arrived) { arrived = true; arrivalTime = 5; }
     return arrivalTime > 0 ? 'CLOVER SANCTUM · THE CLOVER WALK' : inside ? 'CLOVER SANCTUM · THE GATEWAY TO THE SKY GARDEN' : null;
   }
-  return { colliders, update, reset() { time = 0; arrived = false; arrivalTime = 0; } };
+  // The sanctum is hidden as a whole from afar, so its still parts merge inside its own group.
+  repaint(group, new Map([[stone, { rgb: PAINT.sage, trim: PAINT.sageTrim, block: .8 }]]), { moving: new Set([keystone, ...crystals]) });
+  return { group, moving: [keystone, ...crystals], colliders, update, reset() { time = 0; arrived = false; arrivalTime = 0; } };
 }
 
 // The plaza floor: four heart-shaped paved leaves around a clover heart, ringed by the four runes in gold.

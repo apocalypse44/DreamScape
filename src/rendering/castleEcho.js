@@ -1,5 +1,6 @@
 import { createCastleEcho, ECHO_FRAGMENTS, ECHO_ENTRY } from '../models/castleEcho.js';
 import { createHologram } from './hologram.js';
+import { signMaterial } from './signs.js';
 
 export function buildCastleEcho({root,obstacles,notify}) {
   const model=createCastleEcho(),group=new THREE.Group();
@@ -74,13 +75,8 @@ export function buildCastleEcho({root,obstacles,notify}) {
   }
 
   // A quiet clue exists in calm; the actual path and projection do not.
-  const canvas=document.createElement('canvas');canvas.width=768;canvas.height=128;
-  const ctx=canvas.getContext('2d');ctx.fillStyle='#111528';ctx.fillRect(0,0,768,128);
-  ctx.fillStyle='#c8badb';ctx.font='25px Georgia';ctx.textAlign='center';
-  ctx.fillText('THEY ERASED THE WITNESSES.',384,48);ctx.fillText('THEY COULD NOT ERASE THEIR FOOTSTEPS.',384,89);
-  const texture=new THREE.CanvasTexture(canvas);texture.encoding=THREE.sRGBEncoding;
   // Past the bookcases (which end at u 159), so it never sits behind a record's title plaque.
-  mesh(new THREE.PlaneGeometry(6.2,1.03),new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide}),root,ECHO_ENTRY.x-8.5,25.8,-14.7);
+  mesh(new THREE.PlaneGeometry(6.2,6.2/4.5),signMaterial('spade',['They erased the witnesses','They could not erase their footsteps'],6.2,6.2/4.5),root,ECHO_ENTRY.x-8.5,25.8,-14.5);
   let time=0;
   return {model,root:group,
     update(dt,player,state){

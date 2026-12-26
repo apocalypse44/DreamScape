@@ -3,9 +3,12 @@
 // green-gold motes rising around its base.
 // Everything stands clear of the paths, benches, planters, signs and NPC spots; `colliders` keeps the
 // player, NPCs and scattered props off each piece.
+import { createSoftDot } from './fx.js';
+import { createMason, masonryMaterial, PAINT } from './masonry.js';
 import { SHRINE } from '../models/quest.js';
 import { PLAZA_ROUTES } from '../models/plaza.js';
 import { spadeOutline } from '../models/spade.js';
+import { signMaterial } from './signs.js';
 
 const GOLD = 0xd8b45a;
 const MOTES = 90;
@@ -55,8 +58,6 @@ function drawSuit(ctx, suit, cx, cy, size) {
 export function createTowerPlaza({ scene, ground, spadeFree = () => false, occupied = () => false }) {
   const root = new THREE.Group(); root.name = 'Grimoire Tower plaza dressing'; scene.add(root);
   const colliders = [], grounded = []; // grounded: [object, x, z, lift], re-seated when the terrain changes
-  const stone = new THREE.MeshStandardMaterial({ color: 0x8a8f86, roughness: .9, flatShading: true });
-  const iron = new THREE.MeshStandardMaterial({ color: 0x3b3a38, roughness: .5, metalness: .6 });
   const gold = new THREE.MeshStandardMaterial({ color: GOLD, roughness: .35, metalness: .7, emissive: 0x3a2a08 });
   const place = (object, x, z, lift = 0) => { object.position.set(x, ground(x, z) + lift, z); grounded.push([object, x, z, lift]); root.add(object); return object; };
 
@@ -78,18 +79,21 @@ export function createTowerPlaza({ scene, ground, spadeFree = () => false, occup
   place(crest, 0, 0, 0);
 
   // 2. Banners of the four kingdoms on tall poles; the cloth sways (vertices moved each frame).
+  const poles = createMason({ seed: 5 }); // post, foot, arm, both cloth bars and the finial in one mesh
+  poles.box(0, 0, 0, .62, .3, .62, PAINT.stoneDark, .85); poles.box(0, .3, 0, .42, .22, .42, PAINT.stone, .7);
+  poles.band(0, 6.2, .11, .08, 8, PAINT.iron); for (const y of [1.6, 3.4]) poles.band(y, y + .1, .14, .14, 8, PAINT.gold);
+  poles.box(0, 5.82, 0, .08, .08, 2 * CLOTH_OFFSET + .1, PAINT.iron);
+  for (const face of [1, -1]) { poles.box(0, 5.77, face * CLOTH_OFFSET, 1.7, .07, .07, PAINT.iron); for (const x of [-.88, .88]) poles.box(x, 5.74, face * CLOTH_OFFSET, .1, .13, .13, PAINT.gold); }
+  poles.band(6.15, 6.4, .02, .17, 6, PAINT.gold); poles.band(6.4, 6.75, .17, .01, 6, PAINT.gold);
+  const poleGeometry = poles.geometry();
   const banners = BANNERS.map((b, i) => {
     const pole = new THREE.Group();
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(.08, .11, 6.2, 8), iron); post.position.y = 3.1; pole.add(post);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(.08, .08, 2 * CLOTH_OFFSET + .1), iron); arm.position.y = 5.86; pole.add(arm);
-    const finial = new THREE.Mesh(new THREE.OctahedronGeometry(.18), gold); finial.position.y = 6.4; pole.add(finial);
+    const solid = new THREE.Mesh(poleGeometry, masonryMaterial()); solid.castShadow = true; pole.add(solid);
     const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 512;
     const texture = new THREE.CanvasTexture(canvas); texture.encoding = THREE.sRGBEncoding;
     const geometry = new THREE.PlaneGeometry(1.5, 3, 1, 10).translate(0, -1.5, 0);
     const material = new THREE.MeshStandardMaterial({ map: texture, alphaTest: .5, roughness: .95 });
     for (const face of [1, -1]) { // front and back, each on its own bar, clear of the post
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 1.7, 6), iron);
-      bar.rotation.z = Math.PI / 2; bar.position.set(0, 5.8, face * CLOTH_OFFSET); pole.add(bar);
       const cloth = new THREE.Mesh(geometry, material); cloth.position.set(0, 5.75, face * CLOTH_OFFSET); cloth.rotation.y = face > 0 ? 0 : Math.PI; pole.add(cloth);
     }
     pole.rotation.y = Math.atan2(-b.x, -b.z); // the front cloth faces the plaza's centre
@@ -115,17 +119,13 @@ export function createTowerPlaza({ scene, ground, spadeFree = () => false, occup
 
   // 3. Lamp posts every 8 m along the trails to the Falls and the Ridge (beside the paving) and the
   // north road to Clover, behind the tower. Each lamp glows by itself: no extra scene lights.
-  const lampHead = new THREE.SphereGeometry(.22, 10, 8), lampGlow = new THREE.SphereGeometry(.55, 10, 8);
-  const flame = new THREE.MeshBasicMaterial({ color: 0xffd58a });
-  const halo = new THREE.MeshBasicMaterial({ color: 0xffb85a, transparent: true, opacity: .22, blending: THREE.AdditiveBlending, depthWrite: false });
-  function lamp(x, z) {
-    const post = new THREE.Group();
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.07, .1, 2.8, 6), iron); shaft.position.y = 1.4; post.add(shaft);
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(.3, .3, 6), iron); cap.position.y = 3.25; post.add(cap);
-    const head = new THREE.Mesh(lampHead, flame); head.position.y = 2.95; post.add(head);
-    const glow = new THREE.Mesh(lampGlow, halo); glow.position.y = 2.95; post.add(glow);
-    place(post, x, z); colliders.push({ x, z, radius: .25 });
-  }
+  // All lamps are three draws (iron, flames, halos), however many there are.
+  const post = createMason({ seed: 9 }), flames = createMason({ seed: 2 });
+  post.box(0, 0, 0, .5, .22, .5, PAINT.stoneDark, .85); post.box(0, .22, 0, .3, .3, .3, PAINT.iron, .6); post.band(.4, 2.6, .075, .055, 6, PAINT.iron);
+  post.band(2.5, 2.62, .06, .17, 6, PAINT.iron); post.box(0, 2.62, 0, .34, .05, .34, PAINT.iron);
+  for (const [x, z] of [[-.14, -.14], [.14, -.14], [.14, .14], [-.14, .14]]) post.box(x, 2.67, z, .035, .46, .035, PAINT.iron);
+  post.box(0, 3.13, 0, .46, .22, .46, PAINT.iron, .25); post.band(3.33, 3.5, .05, .01, 5, PAINT.gold);
+  flames.box(0, 2.69, 0, .22, .42, .22, [1, .5, .12], .9, 1.5);
   const lampSpots = [];
   for (const route of PLAZA_ROUTES.slice(1)) { // [0] is the short walk to the tower door
     let carry = 4;
@@ -140,22 +140,38 @@ export function createTowerPlaza({ scene, ground, spadeFree = () => false, occup
     }
   }
   for (let z = -22; z >= -62; z -= 10) lampSpots.push([9.5, z]); // north road, east of the Clover signs (x 5) and the Lantern Guard (7, -42)
-  for (const [x, z] of lampSpots) if (!occupied(x, z)) lamp(x, z);
+  const lampsAt = lampSpots.filter(([x, z]) => !occupied(x, z));
+  const lampPosts = new THREE.InstancedMesh(post.geometry(), masonryMaterial(), lampsAt.length), lampFlames = new THREE.InstancedMesh(flames.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), lampsAt.length);
+  const haloGeometry = new THREE.BufferGeometry(); haloGeometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(lampsAt.length * 3), 3));
+  const halo = new THREE.PointsMaterial({ color: 0xffb85a, map: createSoftDot(), size: 2.4, transparent: true, opacity: .3, blending: THREE.AdditiveBlending, depthWrite: false });
+  const halos = new THREE.Points(haloGeometry, halo);
+  for (const o of [lampPosts, lampFlames, halos]) { o.frustumCulled = false; root.add(o); } // spread along the trails: one bound would cover them all anyway
+  lampPosts.castShadow = true;
+  for (const [x, z] of lampsAt) colliders.push({ x, z, radius: .25 });
+  const spot = new THREE.Matrix4();
+  function seatLamps() {
+    lampsAt.forEach(([x, z], i) => { const y = ground(x, z); spot.makeTranslation(x, y, z); lampPosts.setMatrixAt(i, spot); lampFlames.setMatrixAt(i, spot); haloGeometry.attributes.position.setXYZ(i, x, y + 2.9, z); });
+    lampPosts.instanceMatrix.needsUpdate = lampFlames.instanceMatrix.needsUpdate = haloGeometry.attributes.position.needsUpdate = true;
+  }
+  seatLamps();
 
   // 4. Stone arch before the tower: two pillars, a lintel carved GRIMOIRE TOWER, a gold clover crest.
   const arch = new THREE.Group();
+  const masons = createMason({ seed: 21, tint: (x, y, z, c) => { const wet = Math.max(0, 1 - y / 1.3) * .4; for (let i = 0; i < 3; i++) c[i] += (PAINT.moss[i] * .8 - c[i]) * wet; } });
   for (const side of [-1, 1]) {
-    const pillar = new THREE.Mesh(new THREE.BoxGeometry(.7, ARCH.height, .7), stone); pillar.position.set(side * ARCH.half, ARCH.height / 2, 0); arch.add(pillar);
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(.95, .4, .95), stone); foot.position.set(side * ARCH.half, .2, 0); arch.add(foot);
-    colliders.push({ x: side * ARCH.half, z: ARCH.z, radius: .5 });
+    const x = side * ARCH.half;
+    masons.box(x, 0, 0, 1.05, .28, 1.05, PAINT.stoneDark, .95); masons.box(x, .28, 0, .9, .2, .9, PAINT.trim, .9);
+    for (let k = 0; k < 8; k++) masons.box(x, .48 + k * .47, 0, k % 2 ? .66 : .74, .45, k % 2 ? .74 : .66, k % 3 ? PAINT.stone : PAINT.stoneDark, .985);
+    masons.box(x, ARCH.height - .36, 0, .8, .16, .8, PAINT.trim); masons.box(x, ARCH.height - .2, 0, .8, .2, .8, PAINT.trim, 1.2);
+    masons.at(x, 0, 0, 0, () => masons.ivy(s => [side * .5 + Math.sin(s * 8) * .3, .3 + s * 3.6, .42], 44, .3, .13));
+    colliders.push({ x, z: ARCH.z, radius: .5 });
   }
-  const lintel = new THREE.Mesh(new THREE.BoxGeometry(ARCH.half * 2 + 1.1, .75, .85), stone); lintel.position.y = ARCH.height + .37; arch.add(lintel);
-  const plaque = document.createElement('canvas'); plaque.width = 512; plaque.height = 96;
-  const pctx = plaque.getContext('2d'); pctx.fillStyle = '#5d6158'; pctx.fillRect(0, 0, 512, 96);
-  pctx.font = 'bold 54px Georgia, serif'; pctx.textAlign = 'center'; pctx.fillStyle = '#f1dc9a'; pctx.fillText('GRIMOIRE TOWER', 256, 68, 480);
-  const plaqueTexture = new THREE.CanvasTexture(plaque); plaqueTexture.encoding = THREE.sRGBEncoding;
+  for (let k = 0; k < 7; k++) masons.box((k - 3) * .7, ARCH.height, 0, .68, .74, .82, k % 2 ? PAINT.stone : PAINT.stoneDark, 1);
+  masons.box(0, ARCH.height + .74, 0, 5.2, .16, 1, PAINT.trim); for (const x of [-2.2, 2.2]) masons.box(x, ARCH.height + .9, 0, .5, .5, .5, PAINT.trim, .1);
+  const archStone = new THREE.Mesh(masons.geometry(), masonryMaterial()); archStone.castShadow = archStone.receiveShadow = true; arch.add(archStone);
+  const plaqueFace = signMaterial('tower', ['Grimoire Tower'], ARCH.half * 2 + .6, .7);
   for (const side of [-1, 1]) { // carved on both faces
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(ARCH.half * 2 + .6, .6), new THREE.MeshBasicMaterial({ map: plaqueTexture }));
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(ARCH.half * 2 + .6, .7), plaqueFace);
     face.position.set(0, ARCH.height + .37, side * .43); face.rotation.y = side > 0 ? 0 : Math.PI; arch.add(face);
   }
   const crestTop = new THREE.Group();
@@ -168,16 +184,17 @@ export function createTowerPlaza({ scene, ground, spadeFree = () => false, occup
   const towerBase = ground(SHRINE.x, SHRINE.z);
   const moteData = new Float32Array(MOTES * 3), moteSeed = Array.from({ length: MOTES }, (_, i) => [Math.random() * Math.PI * 2, 3.8 + Math.random() * 2.4, Math.random(), .35 + Math.random() * .4]);
   const moteGeometry = new THREE.BufferGeometry(); moteGeometry.setAttribute('position', new THREE.BufferAttribute(moteData, 3));
-  const motes = new THREE.Points(moteGeometry, new THREE.PointsMaterial({ color: 0xcfe88a, size: .13, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const motes = new THREE.Points(moteGeometry, new THREE.PointsMaterial({ color: 0xcfe88a, map: createSoftDot(), size: .24, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false }));
   motes.frustumCulled = false; root.add(motes);
 
   let time = 0, terrainVersion = null;
   return {
     root, colliders,
     // version: the world's terrain version (chaos reshapes land beyond the levelled plaza).
-    update(dt, chaos, version, playerPosition) {
+    update(dt, chaos, version, playerPosition, daylight = 1) {
+      halo.opacity = .85 - daylight * .65; // lamps glow at night and fade by day
       time += dt;
-      if (version !== terrainVersion) { terrainVersion = version; for (const [o, x, z, lift] of grounded) o.position.y = ground(x, z) + lift; }
+      if (version !== terrainVersion) { terrainVersion = version; seatLamps(); for (const [o, x, z, lift] of grounded) o.position.y = ground(x, z) + lift; }
       root.visible = Math.hypot(playerPosition.x, playerPosition.z) < 260;
       if (!root.visible) return;
       darkRim.opacity += ((.3 + chaos * .65) - darkRim.opacity) * Math.min(1, dt * 2);

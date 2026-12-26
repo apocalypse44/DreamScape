@@ -1,6 +1,7 @@
 import { WATERFALL, WATERFALL_CLIMB, WATERFALL_CHECKPOINT, createWaterfallCourseRecovery, waterfallArea } from '../models/waterfall.js';
+import { createSoftDot } from './fx.js';
 import { loadModel } from './models.js';
-import { fitText } from './canvasText.js';
+import { signMaterial } from './signs.js';
 
 const noise = /* glsl */`
   float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -134,13 +135,6 @@ const lakeFragment = /* glsl */`
     #include <fog_fragment>
   }
 `;
-export function createSoftDot() {
-  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 32;
-  const ctx = canvas.getContext('2d'), g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
-  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.5, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, 32, 32);
-  return new THREE.CanvasTexture(canvas);
-}
 // Round dot with a quadratic falloff, sharper-edged than createSoftDot.
 function createFoamTexture() {
   const size = 32, pixels = new Uint8Array(size * size * 4);
@@ -433,18 +427,8 @@ export function createWaterfall({ scene, world, onReady }) {
     new THREE.MeshStandardMaterial({ color: 0x66583e, roughness: 1 }));
   post.position.y = 0.425;
   sign.add(post);
-  const labelCanvas = document.createElement('canvas');
-  labelCanvas.width = 512; labelCanvas.height = 192;
-  const ctx = labelCanvas.getContext('2d');
-  ctx.fillStyle = '#344b3c'; ctx.fillRect(0, 0, 512, 192);
-  ctx.strokeStyle = '#a5bba0'; ctx.lineWidth = 8; ctx.strokeRect(8, 8, 496, 176);
-  ctx.fillStyle = '#eef0d5'; ctx.textAlign = 'center'; ctx.font = 'bold 40px sans-serif';
-  fitText(ctx, 'FALLS LOOKOUT ↑', 256, 77, 470);
-  ctx.font = '30px sans-serif'; fitText(ctx, 'SPACE TO JUMP', 256, 137, 470);
-  const signTexture = new THREE.CanvasTexture(labelCanvas);
-  signTexture.encoding = THREE.sRGBEncoding;
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.675),
-    new THREE.MeshBasicMaterial({ map: signTexture, side: THREE.DoubleSide }));
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.675), signMaterial('tower', ['Falls Lookout', 'SPACE TO JUMP'], 2.2, .675, { arrow: '↑' }));
+  board.material.side = THREE.DoubleSide;
   board.position.y = 1.15;
   sign.add(board);
   root.add(sign);

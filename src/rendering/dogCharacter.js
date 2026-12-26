@@ -1,3 +1,4 @@
+import { addOutline, addRim } from './outline.js';
 import { loadModel } from './models.js';
 import { dogMood } from '../models/dogMood.js';
 import { poseSafeBounds, skipStillPoses } from './anim.js';
@@ -24,7 +25,7 @@ export function createDogBody({ scene, kind = 'dog', height, accessories = true,
     model = object; body.root.add(object);
     const ramp = new THREE.DataTexture(new Uint8Array([120, 120, 120, 195, 195, 195, 255, 255, 255]), 3, 1, THREE.RGBFormat);
     ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
-    const toon = new THREE.MeshToonMaterial({ vertexColors: true, skinning: true, gradientMap: ramp });
+    const toon = addRim(new THREE.MeshToonMaterial({ vertexColors: true, skinning: true, gradientMap: ramp }));
     glowMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, skinning: true, toneMapped: false });
     const rigidToon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp });
     tagMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
@@ -40,6 +41,7 @@ export function createDogBody({ scene, kind = 'dog', height, accessories = true,
       const glowing = o.material.name === 'DogGlow';
       o.material = o.isSkinnedMesh ? (glowing ? glowMaterial : toon) : (glowing ? tagMaterial : rigidToon);
     });
+    addOutline(object);
     tail.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     neck.sort((a, b) => (a.name === 'Head') - (b.name === 'Head'));
     for (const bone of [...tail, ...ears, ...neck]) rest.set(bone, bone.quaternion.clone());

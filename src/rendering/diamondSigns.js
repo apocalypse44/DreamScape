@@ -2,16 +2,7 @@
 // each with one pointed board per destination, turned to point at it. The name reads from both sides.
 // Layout: FINGERPOSTS in src/models/diamondStory.js.
 import { fingerposts } from '../models/diamondStory.js';
-
-function boardTexture(text) {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 80;
-  const g = c.getContext('2d');
-  g.fillStyle = '#4a3624'; g.fillRect(0, 0, 512, 80);
-  g.strokeStyle = '#b08d57'; g.lineWidth = 6; g.strokeRect(3, 3, 506, 74);
-  g.fillStyle = '#f3e2b8'; g.font = 'bold 40px "DM Mono", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(text, 256, 42, 480);
-  return new THREE.CanvasTexture(c);
-}
+import { signTexture } from './signs.js';
 
 // kingdom: world.diamond. surfaceHeight(x, z): drawn ground.
 export function buildDiamondSigns({ scene, kingdom, surfaceHeight }) {
@@ -30,7 +21,7 @@ export function buildDiamondSigns({ scene, kingdom, surfaceHeight }) {
       const arm = new THREE.Group();
       arm.position.set(post.x, y + 3.25 - i * 0.52, post.z);
       arm.rotation.y = b.yaw - Math.PI / 2;            // local +x points at the destination
-      const face = new THREE.MeshStandardMaterial({ map: boardTexture(b.label), roughness: 0.85 });
+      const face = new THREE.MeshStandardMaterial({ map: signTexture('diamond', [b.label], 2.5, .42, { solid: true, crests: false }), roughness: 0.85 });
       const board = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.42, 0.07), [wood, wood, wood, wood, face, face]);
       board.position.x = 1.35;
       const tip = new THREE.Mesh(new THREE.CylinderGeometry(0, 0.3, 0.42, 3), wood);   // the pointed end

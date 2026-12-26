@@ -7,6 +7,10 @@ import { warmEverything } from '../rendering/warmup.js';
 import { createEnvironment } from '../rendering/environment.js';
 import { createAtmosphere } from '../rendering/atmosphere.js';
 import { createGrass } from '../rendering/grass.js';
+import { sampleDaylight } from '../models/daylight.js';
+import { updateOutlines } from '../rendering/outline.js';
+import { createMeadow } from '../rendering/meadow.js';
+import { createFinish } from '../rendering/finish.js';
 import { updateHUD, updateQuestHUD, updateSeal } from '../views/hud.js';
 import { createMana, MANA } from '../models/mana.js';
 import { createMoteField, createMilestones } from '../models/manaMotes.js';
@@ -58,6 +62,7 @@ import { buildDiamondCampaign } from '../rendering/diamondCampaign.js'; // Diamo
 import { buildDiamondQuarry } from '../rendering/diamondQuarry.js'; // Diamond kingdom: the quarry around the relay
 import { buildDiamondKingdom } from '../rendering/diamondKingdom.js'; // Diamond kingdom: the Prism Citadel
 import { buildDiamondRoyal } from '../rendering/diamondRoyal.js'; // Diamond kingdom: the royal enclave and Great Prism
+import { mergeStill } from '../rendering/repaint.js';
 import { buildDiamondDustward } from '../rendering/diamondDustward.js'; // Diamond kingdom: the workers' slum and Tithe Yard
 import { buildDiamondStockade } from '../rendering/diamondStockade.js'; // Diamond kingdom: the Workers' Stockade, freed by the relay
 import { buildDiamondRow } from '../rendering/diamondRow.js'; // Diamond kingdom: Artificers' Row and Orin's Hall
@@ -257,7 +262,7 @@ export function startGame(ui, { testStartId = null, playtest = null, saves = nul
   pages = createGrimoirePages({ scene, camera, state, keys, player, canvas: renderer.domElement,
     clearance: (from, dir, far) => viewCamera.clearance(from, dir, far) }); // viewCamera is made further down; called only when a page plays
   for (const from of ['nim', 'gate']) cloverScenes.define(from === 'nim' ? 'heart-quake' : 'heart-quake-gate', heartVisionShot({ model: heart.model, terrainHeight, from }));
-  props = createProps({ scene, world, blockers: () => [...quest.platforms, ...quest.embers, ...wayfinding.colliders, ...gates.gates, ...VILLAGERS.map(({ home: [x, z] }) => ({ x, z })), ...towerPlaza.colliders, ...wildSpots, ...diamond.blockers], onReady: root => atmosphere?.prepare?.(root) });
+  props = createProps({ scene, world, isLow: () => quality.low, blockers: () => [...quest.platforms, ...quest.embers, ...wayfinding.colliders, ...gates.gates, ...VILLAGERS.map(({ home: [x, z] }) => ({ x, z })), ...towerPlaza.colliders, ...wildSpots, ...diamond.blockers], onReady: root => atmosphere?.prepare?.(root) });
   // Where an NPC must not stand: ground obstacles (not other NPCs) and solid structures at ground level.
   let npcObstacles = [], npcObstaclesAt = -Infinity;
   const npcBlocked = (x, z) => {
@@ -370,6 +375,7 @@ export function startGame(ui, { testStartId = null, playtest = null, saves = nul
   atmosphere.prepare?.(diamondSiege.root);
   atmosphere.prepare?.(livingRoad.root); // Clover chapter
   const grass = createGrass({ hash, chunks });
+  const meadow = createMeadow({ scene, world, player, isLow: () => quality.low });
   const arenaObstacles = new THREE.Group(); scene.add(arenaObstacles); // the boss arenas' walls and spires, for the camera
   const viewCamera = createCameraController({ camera, state, player, chunks, terrainHeight, staticObstacles: [arenaObstacles, waterfall.obstacles, wayfinding.root, ridge.root, plaza.root, clover.root, livingRoad.obstacles, skyIsland.root, spade.obstacles, diamondRow.obstacles, tidewell.obstacles] });
   const character = createTravelerCharacter({ scene, state, player, surfaceAt, terrainAt: world.surfaceHeight, // the sigil-blade wanderer (src/assets/traveler.glb)
@@ -427,7 +433,8 @@ export function startGame(ui, { testStartId = null, playtest = null, saves = nul
   }
 
   // Screen warp is reserved for demo spawns (keys 1–5 and their buttons).
-  const kamui = createKamui(renderer);
+  let daylight = 1; // 0 night, 1 full day
+  const kamui = createKamui(renderer), finish = createFinish(renderer);
   const fogCull = createFogCull(scene, camera);
   // ?rift=0.6 previews the sky rift at a fixed openness (0–1) without playing the story to that point.
   const riftParam = new URLSearchParams(location.search).get('rift');
@@ -677,7 +684,7 @@ export function startGame(ui, { testStartId = null, playtest = null, saves = nul
     if (!houndScene.active) quest.updateHoundEmber(companion.position);
     kingdomBorder.update(playDt);
     gates.update(playDt);
-    if (!houndScene.active) spade.update(dt, player, state, swarm);
+    if (!houndScene.active) spade.update(dt, player, state, swarm, camera);
     if (!houndScene.active) diamond.update(dt, player, state); // Diamond chapter
     diamondQuarry.update(dt, state.chaos);
     diamondKingdom.update(dt, state.chaos);
@@ -699,12 +706,13 @@ export function startGame(ui, { testStartId = null, playtest = null, saves = nul
     }
     world.setHeartCrater(heart.model.craterOpen && !heartPast.playing); // opens at the quake's dust burst; closed in the past (the memory) and on reset
     npcs.update(dt);
-    shrine.update(dt, state.elapsed);
+    shrine.update(dt, state.elapsed, daylight);
     waterfall.update(dt, player.position);
     ridge.update(player.position);
     wayfinding.update();
     plaza.update();
-    towerPlaza.update(dt, state.chaos, world.terrainVersion, player.position);
+    daylight = sampleDaylight(atmosphere.clock.hour, 0).daylight;
+    towerPlaza.update(dt, state.chaos, world.terrainVersion, player.position, daylight);
     clover.update(player.position, dt);
     doorScene.observe(!houndScene.active && state.locked && !state.mapOpen && !skyIsland.journey.blocked && player.grounded);
     cloverScenes.observe(!houndScene.active && !doorScene.active && state.locked && !state.mapOpen && !skyIsland.journey.blocked && player.grounded);
@@ -718,14 +726,14 @@ export function startGame(ui, { testStartId = null, playtest = null, saves = nul
     }
     if (bosses.won.has('sile') && !bosses.won.has('finale') && !bosses.busy && atObservatoryThrones(player.position)) bosses.queue('finale'); // FINALE_DESIGN.md §1: the empty thrones
     bosses.observe(!pages.active && !pages.pending && !houndScene.active && !doorScene.active && !cloverScenes.active && !cloverScenes.pending && state.locked && !state.mapOpen && !skyIsland.journey.blocked && player.grounded);
-    let cameraDistance;
+    let cameraDistance = 5;
     if (pages.active) cameraDistance = camera.position.distanceTo(player.position); // as in the movement lab: the traveller stays drawn until the book's camera passes through him
     else if (houndScene.active) cameraDistance = houndScene.update(dt);
     else if (doorScene.active) cameraDistance = doorScene.update(dt);
     else if (cloverScenes.active) cameraDistance = cloverScenes.update(dt);
     else if (skyIsland.journey.blocked) cameraDistance = skyIsland.updateTravelCamera(camera, player);
     else if (bosses.focus) cameraDistance = bosses.camera(dt); // in a boss arena
-    else { skyIsland.restoreTravelCamera(camera); cameraDistance = viewCamera.update(dt); }
+    else if (startup.ready || introFrames % 4 === 3) { skyIsland.restoreTravelCamera(camera); cameraDistance = viewCamera.update(dt); } // behind the intro: only on the frames it draws
     // A chest reveal (Spade's archive, Clover's sky chest): both hands reach for the rising item.
     const reach = spade.reachAt ?? livingRoad.reachAt;
     // Free to act anywhere in the open world (the castle too), with no scene, map or fight in charge.
@@ -772,7 +780,8 @@ export function startGame(ui, { testStartId = null, playtest = null, saves = nul
     } else if (player.position.y > 24 && Math.hypot(player.position.x-2,player.position.z+510)<45) {
       scene.fog.density = Math.min(scene.fog.density, 0.006);
     }
-    grass.update();
+    updateOutlines(camera.position, quality.low ? 16 : 45);
+    grass.update(); meadow.update(dt, THREE.MathUtils.smoothstep(state.chaos, .35, .9));
     if (!houndScene.active) applyCameraShake(camera, dt);
     const chaosScore = chaosLook.update(houndScene.active ? 0 : dt, state);
     indoors += ((!doorScene.active && (spade.isInsideCastle(player.position) || diamondRow.isInsideHall(player.position)) ? 1 : 0) - indoors) * (1 - Math.exp(-3 * dt));
@@ -794,12 +803,16 @@ export function startGame(ui, { testStartId = null, playtest = null, saves = nul
       if (startup.ready) fogCull.hide(); // skip scenery the fog already hides, for this draw only
       kamui.render(scene, camera, dt);
       fogCull.restore();
+      // The Tower's grade fades out at its border and as chaos rises; the glow stays on everywhere.
+      if (!quality.low) finish.apply((1 - THREE.MathUtils.smoothstep(Math.hypot(camera.position.x, camera.position.z), 290, 350)) * (1 - state.chaos * .7) * (.25 + .75 * daylight));
     }
     memory.apply(dt); // flashback memory look over the rendered frame (off unless a flashback plays)
     if (!startup.ready) {
       const phase = startup.update({ now: performance.now(), frameMs: rawDt * 1000,
         prepared: !world.pendingChunks && props.prepared });
       if (phase === 'warmup') {
+        // Every model is in place: join what never moves (rendering/repaint.js). Each part lists what does.
+        for (const part of [clover, skyIsland, heavenly, diamondDustward, diamondRow, diamondSiege]) mergeStill(part.root, { moving: new Set(part.moving?.()) });
         // All startup assets are now installed: at full resolution, draw every object once (hidden ones
         // too) and run the Kamui warp once, behind the intro, then wait for real render/upload frames.
         renderer.setPixelRatio(resolution.ratio);

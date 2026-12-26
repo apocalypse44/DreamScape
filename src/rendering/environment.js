@@ -1,3 +1,4 @@
+import { createSoftDot } from './fx.js';
 export function createEnvironment({ scene, state, player, chunks }) {
   // The motes have velocity, ambient force, drag, and bounded respawning.
   const moteCount = 240;
@@ -12,7 +13,7 @@ export function createEnvironment({ scene, state, player, chunks }) {
   const moteGeo = new THREE.BufferGeometry();
   moteGeo.setAttribute("position", new THREE.BufferAttribute(motePositions, 3));
   const moteMat = new THREE.PointsMaterial({
-    color: 0xc6ff70,
+    color: 0xc6ff70, map: createSoftDot(),
     size: 0.28,
     transparent: true,
     opacity: 0.7,

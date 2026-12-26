@@ -1,7 +1,7 @@
 import { WATERFALL } from '../models/waterfall.js';
 import { RIDGE_PATH } from '../models/ridge.js';
 import { CLOVER_ENTRANCE } from '../models/cloverTerrain.js';
-import { fitText } from './canvasText.js';
+import { signMaterial } from './signs.js';
 
 // Text faces the approach to each marker; destinations use the landmark data.
 export function createWayfinding({ scene, world }) {
@@ -11,27 +11,16 @@ export function createWayfinding({ scene, world }) {
   const signs = [], colliders = [];
   const wood = new THREE.MeshStandardMaterial({ color: 0x685139, roughness: 0.95 });
   const routes = [
-    { name: 'GRIMOIRE FALLS', target: WATERFALL, arrow: '↖', direction: 'NORTHWEST', color: '#b7e8de' },
-    { name: 'GRIMOIRE RIDGE', target: RIDGE_PATH[0], arrow: '↘', direction: 'SOUTHEAST', color: '#e2dfa2' },
-    { name: 'CLOVER TERRACES', target: CLOVER_ENTRANCE, arrow: '↑', direction: 'NORTH', color: '#bde798' }
+    { name: 'GRIMOIRE FALLS', target: WATERFALL, arrow: '↖', direction: 'NORTHWEST', look: 'tower' },
+    { name: 'GRIMOIRE RIDGE', target: RIDGE_PATH[0], arrow: '↘', direction: 'SOUTHEAST', look: 'tower' },
+    { name: 'CLOVER TERRACES', target: CLOVER_ENTRANCE, arrow: '↑', direction: 'NORTH', look: 'clover' }
   ];
   function board(route, x, z, width = 3.2) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 1024; canvas.height = 256;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#493a2a'; ctx.fillRect(0, 0, 1024, 256);
-    ctx.strokeStyle = '#9f8961'; ctx.lineWidth = 10; ctx.strokeRect(8, 8, 1008, 240);
-    ctx.fillStyle = route.color; ctx.textAlign = 'left';
-    ctx.font = 'bold 108px sans-serif'; ctx.fillText(route.arrow, 28, 167);
-    ctx.font = 'bold 57px sans-serif'; fitText(ctx, route.name, 164, 102, 830);
     const distance = Math.round(Math.hypot(route.target.x - x, route.target.z - z));
-    ctx.font = '36px sans-serif';
-    fitText(ctx, `${route.direction} · ~${distance} m${route === routes[1] ? ' TO TRAIL' : ''}`, 164, 176, 830);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.encoding = THREE.sRGBEncoding;
+    const words = [route.name, `${route.direction} · ~${distance} m${route === routes[1] ? ' TO TRAIL' : ''}`];
     const panel = new THREE.Mesh(new THREE.BoxGeometry(width, width / 4, 0.12), wood);
     const face = new THREE.Mesh(new THREE.PlaneGeometry(width, width / 4),
-      new THREE.MeshBasicMaterial({ map: texture }));
+      signMaterial(route.look, words, width, width / 4, { arrow: route.arrow, solid: true }));
     face.position.z = 0.065;
     panel.add(face);
     panel.castShadow = panel.receiveShadow = true;

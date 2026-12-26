@@ -1,10 +1,12 @@
 import { CLOVER_ENTRANCE, CLOVER_PLATEAUS, CLOVER_RAMPS, CLOVER_JUMPS,
   CLOVER_SURFACES, CLOVER_VALLEY, CLOVER_ASCENT_JUMPS, createCloverRecovery, cloverArea } from '../models/cloverTerrain.js';
+import { PAINT } from './masonry.js';
+import { repaint, mergeStill } from './repaint.js';
 import { loadModel } from './models.js';
 import { createWaterSurface } from './waterfall.js';
 import { createCloverDressing, cloverGroundTexture } from './cloverDressing.js';
 import { createCloverSanctuary } from './cloverSanctuary.js';
-import { drawGrimoirePlaque } from './canvasText.js';
+import { signMaterial } from './signs.js';
 
 let capLayer = 0;
 // Natural cliff faces: push side vertices in/out along the outward direction with layered
@@ -121,6 +123,7 @@ export function createCloverTerrain({ scene, world, onReady }) {
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) + p.topAt(p.x + pos.getX(i), p.z + pos.getZ(i)));
     geo.computeVertexNormals();
+    geo.userData.bent = true; // follows the slope: no longer the plain box repaint.js would take it for
     const mesh = new THREE.Mesh(geo, wood); mesh.position.set(p.x, -0.295, p.z);
     mesh.castShadow = mesh.receiveShadow = true; root.add(mesh);
     // Individual deck boards follow the same slope as the collision surface.
@@ -138,17 +141,17 @@ export function createCloverTerrain({ scene, world, onReady }) {
       const edge = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.18, p.depth), wood);
       const edgePos = edge.geometry.attributes.position;
       for (let i = 0; i < edgePos.count; i++) edgePos.setY(i, edgePos.getY(i) + p.topAt(0, p.z + edgePos.getZ(i)));
-      edge.geometry.computeVertexNormals(); edge.position.set(p.x + side * (p.width / 2 - 0.08), 0.05, p.z);
+      edge.geometry.userData.bent = true; edge.geometry.computeVertexNormals(); edge.position.set(p.x + side * (p.width / 2 - 0.08), 0.05, p.z);
       root.add(edge);
       const beam = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.4, p.depth), wood);
       const beamPos = beam.geometry.attributes.position;
       for (let i = 0; i < beamPos.count; i++) beamPos.setY(i, beamPos.getY(i) + p.topAt(0, p.z + beamPos.getZ(i)));
-      beam.geometry.computeVertexNormals(); beam.position.set(p.x + side * p.width * 0.32, -0.55, p.z);
+      beam.geometry.userData.bent = true; beam.geometry.computeVertexNormals(); beam.position.set(p.x + side * p.width * 0.32, -0.55, p.z);
       beam.castShadow = true; root.add(beam);
       const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, p.depth), wood);
       const railPos = rail.geometry.attributes.position;
       for (let i = 0; i < railPos.count; i++) railPos.setY(i, railPos.getY(i) + p.topAt(0, p.z + railPos.getZ(i)));
-      rail.geometry.computeVertexNormals();
+      rail.geometry.userData.bent = true; rail.geometry.computeVertexNormals();
       rail.position.set(p.x + side * (p.width / 2 - 0.08), 0.95, p.z); rail.castShadow = true; root.add(rail);
       for (let i = 0; i <= Math.ceil(p.depth / 3); i++) {
         const z = p.z - p.depth / 2 + i * p.depth / Math.ceil(p.depth / 3);
@@ -158,6 +161,7 @@ export function createCloverTerrain({ scene, world, onReady }) {
       }
     }
   }
+  const paints = new Map([[rock, { rgb: PAINT.cliff, style: 'rock' }], [wood, { rgb: PAINT.deck, style: 'boards' }]]);
   // Existing trees give the grass-topped cliffs their Clover identity.
   loadModel(encodeURI('assets/Stylized Nature MegaKit[Standard]/glTF/Pine_1.gltf'), 5)
     .then(({ object }) => {
@@ -175,11 +179,9 @@ export function createCloverTerrain({ scene, world, onReady }) {
   }
   const lintel = new THREE.Mesh(new THREE.BoxGeometry(8, 0.7, 1.2), rock);
   lintel.position.set(0, last.top + 4, last.z - 3); root.add(lintel);
+  repaint(root, paints);
   function label(text, x, y, z, width = 5, readableBothSides = false) {
-    const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 256;
-    drawGrimoirePlaque(canvas.getContext('2d'), text[0], text[1]);
-    const texture = new THREE.CanvasTexture(canvas); texture.encoding = THREE.sRGBEncoding;
-    const material = new THREE.MeshBasicMaterial({ map: texture, side: readableBothSides ? THREE.FrontSide : THREE.DoubleSide });
+    const material = signMaterial('clover', text, width, width / 4); if (!readableBothSides) material.side = THREE.DoubleSide;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, width / 4), material);
     mesh.position.set(x, y, z); root.add(mesh);
     if (readableBothSides) { const back=mesh.clone();back.rotation.y=Math.PI;back.position.z-=.04;root.add(back); }
@@ -220,6 +222,6 @@ export function createCloverTerrain({ scene, world, onReady }) {
     if (hint.textContent !== label) hint.textContent = label;
   }
   onReady?.(root);
-  return { root, lake, platforms: CLOVER_SURFACES, colliders, update, courseRecovery,
+  return { root, lake, moving: () => sanctuary.moving, platforms: CLOVER_SURFACES, colliders, update, courseRecovery,
     reset() { recovery.reset(); sanctuary.reset(); messageTime = 0; } };
 }

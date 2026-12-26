@@ -4,6 +4,14 @@
 // Particles
 // A small pool of THREE.Points. fire(pos) throws particles out of pos; they
 // fall with gravity and fade. Several systems rotate so bursts can overlap.
+export function createSoftDot() {
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 32;
+  const ctx = canvas.getContext('2d'), g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.5, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(canvas);
+}
+let dot = null; // one soft round sprite shared by every burst
 export class Burst {
   constructor(scene, opts = {}) {
     this.o = {
@@ -16,7 +24,7 @@ export class Burst {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.o.count * 3), 3));
       const mat = new THREE.PointsMaterial({
-        color: this.o.color, size: this.o.size, transparent: true, opacity: 1,
+        color: this.o.color, map: dot ||= createSoftDot(), size: this.o.size * 1.8, transparent: true, opacity: 1,
         blending: THREE.AdditiveBlending, depthWrite: false,
       });
       const pts = new THREE.Points(geo, mat);

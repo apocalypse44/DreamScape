@@ -17,7 +17,6 @@ ASSETS = [
     # The dog and Ember Hound now ship as src/assets/dog.glb and hound.glb (tools/dogBuilder.js).
     'animals/License.txt',
     'crystals',
-    'shrine',
     'spade',
     'music',
     'particles',
@@ -34,7 +33,7 @@ ASSETS = [
                                                                       'trebuchet', 'trebuchet-demolished', 'ram', 'ram-demolished', 'tower', 'tower-demolished']],
     # Prism Citadel (diamondKingdom.js): hexagon towers, curtain walls, banners and the drawbridge.
     *[f'kenney_castle-kit/Models/GLB format/{n}.glb' for n in ['tower-hexagon-base', 'tower-hexagon-mid', 'tower-hexagon-top',
-                                                                'tower-hexagon-roof', 'wall', 'flag-banner-long', 'bridge-draw']],
+                                                                'tower-hexagon-roof', 'wall', 'bridge-draw']],
     'kenney_castle-kit/Models/GLB format/Textures/colormap.png',
     'kenney_castle-kit/License.txt',
 ]

@@ -40,6 +40,9 @@ export function createAtmosphereEffects({ renderer, scene, sun, hemi, chunks, ma
   const heartStormFog = new THREE.Color(0x5a1622), heartStormZenith = new THREE.Color(0x2a0710).convertSRGBToLinear();
   const heartStormHorizon = new THREE.Color(0x7a1828).convertSRGBToLinear();
   const duskSun = new THREE.Vector3(0.82, 0.16, -0.55).normalize(); // Heart's sun hangs low, whatever the hour
+  // The Grimoire Tower: a deep clear blue sky, blue distance and stronger sun against softer fill light.
+  const towerZenith = new THREE.Color(0x0f50c0).convertSRGBToLinear(), towerHorizon = new THREE.Color(0x9bd3f2).convertSRGBToLinear();
+  const towerFog = new THREE.Color(0x9ccbe6).convertSRGBToLinear();
   const E = CONFIG.evil;
   const evilZenith = new THREE.Color(E.zenith).convertSRGBToLinear(), evilHorizon = new THREE.Color(E.horizon).convertSRGBToLinear();
   const evilFog = new THREE.Color(E.fog), evilLight = new THREE.Color(E.light);
@@ -112,9 +115,17 @@ export function createAtmosphereEffects({ renderer, scene, sun, hemi, chunks, ma
         sun.color.lerp(roseSun, lush * 0.6);
       }
       u.uHeart.value = lush;
+      const home = (1 - THREE.MathUtils.smoothstep(Math.hypot(camera.position.x, camera.position.z), 290, 350)) * (1 - storm);
+      const homeDay = home * day.daylight * (1 - day.twilight);
+      u.uTower.value = home;
+      if (homeDay > 0) {
+        u.uZenith.value.lerp(towerZenith, homeDay * 0.95); u.uHorizon.value.lerp(towerHorizon, homeDay * 0.85);
+        scene.fog.color.lerp(towerFog, homeDay); u.uFogColor.value.copy(scene.fog.color);
+      }
       hemi.color.copy(skyNight).lerp(skyDay, day.daylight);
       hemi.groundColor.copy(groundNight).lerp(groundDay, day.daylight);
       hemi.intensity = day.ambientIntensity * (1 - storm * 0.4) + flash * 1.2;
+      hemi.intensity *= 1 + home * (0.35 - day.daylight * 0.8); // softer fill by day, readable at dusk and night
       renderer.toneMappingExposure = 1.05 - storm * 0.13;
       // Evil mode: red-black sky and fog, one red key light from whichever body is up, almost no ambient.
       const evil = THREE.MathUtils.smoothstep(visual, E.start, E.full);

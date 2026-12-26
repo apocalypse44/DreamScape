@@ -8,6 +8,7 @@ import { CITADEL, CITADEL_TOP, CAUSEWAY_BREAK, BRIDGE } from '../models/diamond.
 import { socketCenter, BOARD } from '../models/diamondCampaign.js';
 import { DEFAULT_RELAY, DIRS } from '../models/diamondWfc.js';
 import { loadModel } from './models.js';
+import { pennant } from './signs.js';
 
 const KENNEY = 'assets/kenney_castle-kit/Models/GLB format/';
 const SLATE_TINT = new THREE.Color(0xaab6cc);
@@ -87,12 +88,7 @@ export function buildDiamondKingdom({ scene, kingdom, surfaceHeight, held = () =
   keystone.position.set(0, 8.2, -H - 1);
   citadel.add(lintel, keystone);
   // Diamond banners on the north wall, facing the causeway.
-  const bannerGeo = new THREE.BoxGeometry(1.4, 4, 0.1);
-  for (const x of [-11, -6.5, 6.5, 11]) {
-    const banner = new THREE.Mesh(bannerGeo, gold);
-    banner.position.set(x, 4.6, -H - 0.9);
-    citadel.add(banner); standIns.push(banner);
-  }
+  for (const x of [-11, -6.5, 6.5, 11]) { const cloth = pennant('diamond', 'DIAMOND', 1.9); cloth.position.set(x, 6.4, -H - .95); cloth.rotation.y = Math.PI; citadel.add(cloth); }
 
   // The keep and its crystal crown: a tall central spire, six more leaning out from the rim.
   const KEEP_R = 6.5, KEEP_H = 18;
@@ -134,8 +130,8 @@ export function buildDiamondKingdom({ scene, kingdom, surfaceHeight, held = () =
     m.object.traverse(c => { if (c.isMesh) { c.material = c.material.clone(); c.material.color.multiply(SLATE_TINT); } });
     return m;
   });
-  Promise.all(['tower-hexagon-base', 'tower-hexagon-mid', 'tower-hexagon-top', 'tower-hexagon-roof', 'wall', 'flag-banner-long'].map(kit))
-    .then(([base, mid, top, roofKit, wallKit, banner]) => {
+  Promise.all(['tower-hexagon-base', 'tower-hexagon-mid', 'tower-hexagon-top', 'tower-hexagon-roof', 'wall'].map(kit))
+    .then(([base, mid, top, roofKit, wallKit]) => {
       for (const t of towers) {
         let y = 0;
         for (const m of [base, ...(t.width > 5 ? [mid] : []), top, roofKit]) {
@@ -155,12 +151,6 @@ export function buildDiamondKingdom({ scene, kingdom, surfaceHeight, held = () =
           copy.rotation.y = w.along ? 0 : Math.PI / 2;
           citadel.add(copy);
         }
-      }
-      for (const x of [-11, -6.5, 6.5, 11]) {
-        const copy = banner.object.clone(true);
-        copy.traverse(c => { if (c.isMesh) { c.material = c.material.clone(); c.material.color.set(GOLD); } });
-        copy.scale.multiplyScalar(5); copy.position.set(x, 1.6, -H - 0.95); copy.rotation.y = Math.PI / 2;
-        citadel.add(copy);
       }
       for (const m of standIns) m.visible = false;
     }).catch(error => console.warn('Prism Citadel: Kenney castle modules unavailable, keeping the blockout.', error));

@@ -8,7 +8,7 @@ export function warmEverything(renderer, scene, camera) {
   scene.traverse(object => {
     saved.push([object, object.visible, object.frustumCulled]);
     // A light that isn't lit now must stay out: a different light count would build a second set of programs.
-    object.visible = object.isLight ? shown.has(object) : true;
+    object.visible = object.isLight ? shown.has(object) : !object.userData.baked; // baked: a merged copy is drawn instead (repaint.js)
     object.frustumCulled = false;
   });
   const size = renderer.getSize(new THREE.Vector2());

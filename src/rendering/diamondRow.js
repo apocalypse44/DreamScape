@@ -4,10 +4,13 @@
 // shelves and the Connector Study Wall (E turns its pages). One warm light inside the hall, like the
 // Rootkeeper Archive. Layout and the study pages: src/models/diamondRow.js. Kit models: Fantasy Props
 // and Medieval Village (Quaternius, CC0); missing models only log a warning.
+import { PAINT } from './masonry.js';
+import { repaint } from './repaint.js';
 import { loadModel } from './models.js';
 import { createRow, SHOPS, SHOP, HALL, STREET, STUDY, studyPage } from '../models/diamondRow.js';
 import { DIAMOND_BASE } from '../models/diamond.js';
 import { hasSide, DIRS } from '../models/diamondWfc.js';
+import { signMaterial, signLines } from './signs.js';
 
 const PROPS = 'assets/Fantasy Props MegaKit[Standard]/Exports/glTF/';
 const VILLAGE = 'assets/Medieval Village MegaKit[Standard]/glTF/';
@@ -31,15 +34,8 @@ const HALL_PROPS = [
   ['Lantern_Wall', 82.9, 51, 1.1, '+u', 0], ['Lantern_Wall', 82.9, 59, 1.1, '+u', 0],
 ];
 
-function label(text, { width = 4, height = 0.7, ink = '#f3e7c9', ground = '#3a2c1d' } = {}) {
-  const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = Math.round(512 * height / width);
-  const g = canvas.getContext('2d');
-  g.fillStyle = ground; g.fillRect(0, 0, canvas.width, canvas.height);
-  g.strokeStyle = '#b08d57'; g.lineWidth = 8; g.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
-  g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = `bold ${Math.round(canvas.height * 0.5)}px "DM Mono", monospace`;
-  g.fillText(text, canvas.width / 2, canvas.height / 2 + 2, canvas.width - 40);
-  return new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(canvas), roughness: 0.8 }));
+function label(text, { width = 4, height = 0.7 } = {}) {
+  return new THREE.Mesh(new THREE.PlaneGeometry(width, height), signMaterial('diamond', signLines(text), width, height));
 }
 
 // One study page: the centre tile, the good neighbour on each side and a crossed-out bad one.
@@ -214,6 +210,9 @@ export function buildDiamondRow({ scene, kingdom, keys, notify }) {
   let pageIndex = 0;
   const showPage = () => { drawStudy(canvas.getContext('2d'), canvas.width, canvas.height, studyPage(pageIndex), `${pageIndex % 6 + 1} / 6`); studyTex.needsUpdate = true; };
   showPage();
+
+  repaint(root, new Map([[wood, { rgb: PAINT.timber, style: 'boards' }], [planks, { rgb: PAINT.timber, paved: true }], [slate, { rgb: PAINT.ash, trim: PAINT.ashTrim, block: 1.3 }], [brick, { rgb: PAINT.brick, block: .6 }]]));
+
 
   let held = false, hinted = false;
   return {

@@ -35,7 +35,7 @@ export function createHologram({ name, colors = null, clip = 'Idle_Loop', scale 
   person.root.scale.setScalar(scale);
   person.play(clip, 0, false);
   person.ready.then(() => {
-    person.root.traverse(o => { if (o.isMesh) { o.material = o.isSkinnedMesh ? skinned : plain; o.castShadow = o.receiveShadow = false; } });
+    person.root.traverse(o => { if (o.name === 'Outline') o.visible = !(o.userData.off = true); else if (o.isMesh) { o.material = o.isSkinnedMesh ? skinned : plain; o.castShadow = o.receiveShadow = false; } });
     if (!eyes) return;
     const face = person.model?.getObjectByName('socket_face'), glow = new THREE.MeshBasicMaterial({ color: 0xf6eeff, toneMapped: false });
     for (const x of [-.077, .077]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(.022, 8, 6), glow); eye.position.set(x, 1.728, .205); face?.add(eye); }

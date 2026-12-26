@@ -84,7 +84,7 @@ export function createSkyGardenDetails({root,world,onReady}) {
   moteGeometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
   const motes=new THREE.Points(moteGeometry,new THREE.PointsMaterial({color:0xc8f6c5,map:createStarlightTexture(),size:.16,transparent:true,opacity:.6,depthWrite:false}));
   motes.frustumCulled=false;root.add(motes);
-  return {colliders,update(time,awakened,charging){
+  return {colliders,moving:[...orbitals,...runes],update(time,awakened,charging){
     runeMaterial.opacity=.35+(awakened?.4:.1)+Math.sin(time*1.4)*.1+charging*.1;
     orbitals.forEach((m,i)=>{m.rotation.y=time*.18*(i?1:-1);m.material.opacity=awakened?.85:.4;});
     for(let i=0;i<90;i++){

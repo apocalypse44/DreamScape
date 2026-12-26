@@ -102,7 +102,19 @@ if (vDissolve > 0.001) {
   material.needsUpdate = true;
 }
 
-export function createProps({ scene, world, blockers, onReady }) {
+// Low graphics: leaves and rocks fill much of the screen, and the full physically based shader is what they cost.
+// The simple twin has the same texture and cut-out; it is brightened for the sky reflection it doesn't have.
+const simple = new Map();
+function simpleMaterial(m) {
+  if (!m.isMeshStandardMaterial) return m;
+  if (!simple.has(m)) {
+    const twin = new THREE.MeshLambertMaterial({ map: m.map, color: m.color.clone().multiplyScalar(1.25), alphaTest: m.alphaTest, transparent: m.transparent, side: m.side, vertexColors: m.vertexColors });
+    addDissolve(twin); simple.set(m, twin);
+  }
+  return simple.get(m);
+}
+
+export function createProps({ scene, world, blockers, onReady, isLow = () => false }) {
   const { hash, noise, heightAt, biomeAt, terrainHeight, chunks } = world;
   const smooth = THREE.MathUtils.smoothstep;
   // Trees and rocks are split into one instanced mesh per CELL-sized square, so whole squares behind the
@@ -264,7 +276,7 @@ export function createProps({ scene, world, blockers, onReady }) {
     if (count <= part.capacity) return;
     part.capacity = Math.max(count, part.capacity * 2);
     const old = part.mesh;
-    part.mesh = instanced(old.geometry, old.material, part.capacity, old.frustumCulled);
+    part.mesh = instanced(old.geometry, old.userData.full || old.material, part.capacity, old.frustumCulled);
     setDissolveCapacity(part);
     root.remove(old);
     old.dispose?.();
@@ -299,6 +311,11 @@ export function createProps({ scene, world, blockers, onReady }) {
     return now;
   }
 
+  // Follow the graphics setting: a mesh keeps its full material aside while it wears the simple one.
+  function dress(mesh) {
+    const full = mesh.userData.full ||= mesh.material, wanted = isLow() ? simpleMaterial(full) : full;
+    if (mesh.material !== wanted) mesh.material = wanted;
+  }
   let shown = {}; // group key -> props currently drawn, in instance order
   function* rebuild(position) {
     const buckets = new Map();
@@ -430,6 +447,7 @@ export function createProps({ scene, world, blockers, onReady }) {
     get prepared() { return ready && !rebuilding && builtKey !== '' && builtKey === wantedKey; },
     update(position, terrainVersion) {
       preparation.run();
+      for (const group of groups.values()) for (const part of group.parts) dress(part.mesh);
       if (!ready) return;
       const now = performance.now();
       const dt = Math.min(0.1, (now - lastFrame) / 1000);

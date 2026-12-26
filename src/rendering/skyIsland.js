@@ -2,11 +2,12 @@ import { SKY, SKY_MAIN, SKY_PLATFORMS, SKY_JUMPS, SKY_SECRET, SKY_SHRINE, SKY_SH
   SKY_RAMP, SUMMIT_DOOR, SKY_DOOR, SKY_LAKE, createSkyJourney } from '../models/skyIsland.js';
 import { loadModel } from './models.js';
 import { cloverGroundTexture } from './cloverDressing.js';
-import { createWaterSurface, createSoftDot } from './waterfall.js';
+import { createWaterSurface } from './waterfall.js';
+import { createSoftDot } from './fx.js';
 import { createSkyGardenDetails, createStarlightTexture } from './skyGardenDetails.js';
-import { drawGrimoirePlaque } from './canvasText.js';
+import { signMaterial, signLines, pennant } from './signs.js';
 import { createVineDecor } from './cloverVines.js';
-import { cloverShapes, banner } from './kingdomGates.js';
+import { cloverShapes } from './kingdomGates.js';
 import { stoneMaterial, shingleMaterial, gateFrame, GOLD } from './stonework.js';
 
 export function createSkyIsland({ scene, world, onReady }) {
@@ -154,7 +155,7 @@ export function createSkyIsland({ scene, world, onReady }) {
     const eave=mesh(eaveGeometry,gold,x,76,z); eave.rotation.x=Math.PI/2;
     const tip=mesh(finial,gold,x,81.75,z); towerCrests.push(tip);
     colliders.push({x,z,radius:1.3,minY:64,maxY:80});
-    if (sz>0) { const cloth=banner('#2f8f4e'); cloth.position.set(x,74.4,z+1.32); root.add(cloth); } // the front pair faces the arrival
+    if (sz>0) { const cloth=pennant('clover', 'CLOVER'); cloth.position.set(x,74.4,z+1.32); root.add(cloth); } // the front pair faces the arrival
   }
   const crest=new THREE.Group(); crest.position.set(SKY_SHRINE.x,80.5,SKY_SHRINE.z); root.add(crest);
   crest.add(new THREE.Mesh(new THREE.ExtrudeGeometry(cloverShapes(4.6),{depth:.22,bevelEnabled:false}).center(),gold),
@@ -305,12 +306,9 @@ export function createSkyIsland({ scene, world, onReady }) {
   }
   doorway(SUMMIT_DOOR,false); doorway(SKY_DOOR,true);
   function sign(text,x,y,z,width=4) {
-    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
-    drawGrimoirePlaque(canvas.getContext('2d'),text);
-    const texture=new THREE.CanvasTexture(canvas);texture.encoding=THREE.sRGBEncoding;
     // Two front-facing panels keep text readable on either approach. Rendering
     // the reverse of one textured plane mirrors its lettering.
-    const material=new THREE.MeshBasicMaterial({map:texture,side:THREE.FrontSide});
+    const material=signMaterial('sky',signLines(text),width,1);
     mesh(new THREE.PlaneGeometry(width,1),material,x,y,z+.75);
     const back=mesh(new THREE.PlaneGeometry(width,1),material,x,y,z-.75);back.rotation.y=Math.PI;
   }
@@ -337,7 +335,7 @@ export function createSkyIsland({ scene, world, onReady }) {
   const pulseMaterial=new THREE.MeshBasicMaterial({color:0xbaffdf,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide});
   const pulse=new THREE.Mesh(new THREE.RingGeometry(.8,1,64),pulseMaterial);pulse.rotation.x=-Math.PI/2;scene.add(pulse);
   let time=0,pulseTime=0,trailHistory=[],travelFov=null;
-  return {root,water,colliders,platforms:SKY_PLATFORMS,journey,
+  return {root,water,colliders,moving:()=>[...crystals.map(c=>c.mesh),...fragments.map(f=>f.group),...towerCrests,...gateKeystones,...details.moving,orbit,crest],platforms:SKY_PLATFORMS,journey,
     update(dt,player,keys,state,onTravel) {
       time+=dt; const event=journey.update(dt,player.position,keys.has('KeyE'),state.locked);
       player.inFlight=Boolean(event.flight);

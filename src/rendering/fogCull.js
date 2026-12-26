@@ -10,28 +10,45 @@ const SMALL_SHADOW = 0.6;    // metres; smaller static meshes stop casting shado
 const MARGIN = 10;           // slack for things that drift a little between bound refreshes
 
 // Things that must never vanish: lights (a changed light count recompiles every shader), animated
-// characters, particles/sprites, deliberately fog-free glows, and instanced props (their bounds aren't known).
-const keep = o => o.isLight || o.isSkinnedMesh || o.isPoints || o.isSprite || o.isInstancedMesh ||
+// characters, particles/sprites, deliberately fog-free glows, and instanced props that move or were ever moved
+// since the first look (fixed ones, like a palisade or a row of trees, get bounds from their placements).
+const moves = o => {
+  if (o.userData.fogVersion === undefined) o.userData.fogVersion = o.instanceMatrix.version;
+  return !o.count || o.instanceMatrix.version !== o.userData.fogVersion || [].concat(o.material).some(m => m.isShaderMaterial);
+};
+const keep = o => o.isLight || o.isSkinnedMesh || o.isPoints || o.isSprite || (o.isInstancedMesh && moves(o)) ||
   (o.material && [].concat(o.material).some(m => m.fog === false));
 
 export function createFogCull(scene, camera) {
-  const box = new THREE.Box3(), sphere = new THREE.Sphere(), hidden = [];
+  const box = new THREE.Box3(), sphere = new THREE.Sphere(), hidden = [], placed = new THREE.Matrix4();
   let nodes = [], refresh = 0;
+
+  // The sphere round every copy of a fixed instanced mesh, in the mesh's own space. Worked out once.
+  function crowdSphere(o) {
+    if (o.userData.fogCrowd) return o.userData.fogCrowd;
+    const all = new THREE.Box3();
+    for (let i = 0; i < o.count; i++) {
+      o.getMatrixAt(i, placed); sphere.copy(o.geometry.boundingSphere).applyMatrix4(placed);
+      all.expandByPoint(sphere.center.clone().addScalar(sphere.radius)); all.expandByPoint(sphere.center.clone().subScalar(sphere.radius));
+    }
+    return (o.userData.fogCrowd = all.getBoundingSphere(new THREE.Sphere()));
+  }
 
   function measure(node) {
     let pinned = false;
     box.makeEmpty();
     node.traverse(o => {
       if (keep(o)) pinned = true;
-      if (!o.isMesh || o.isInstancedMesh) return;
+      if (!o.isMesh || (o.isInstancedMesh && moves(o))) return;
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
-      sphere.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
-      if (o.castShadow && !o.userData.shadowTrimmed && !o.isSkinnedMesh && sphere.radius < SMALL_SHADOW) {
+      sphere.copy(o.isInstancedMesh ? crowdSphere(o) : o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+      if (o.castShadow && !o.isInstancedMesh && !o.userData.shadowTrimmed && !o.isSkinnedMesh && sphere.radius < SMALL_SHADOW) {
         o.castShadow = false; o.userData.shadowTrimmed = true;
       }
       box.expandByPoint(sphere.center.clone().addScalar(sphere.radius));
       box.expandByPoint(sphere.center.clone().subScalar(sphere.radius));
     });
+    node.userData.fogPinned = pinned; // an instanced prop that starts to move is never hidden again
     node.userData.fogSphere = box.isEmpty() ? null : box.getBoundingSphere(new THREE.Sphere());
     return pinned;
   }
@@ -62,7 +79,7 @@ export function createFogCull(scene, camera) {
       const reach = FOG_HIDDEN / scene.fog.density + MARGIN, eye = camera.position;
       for (const node of nodes) {
         const s = node.userData.fogSphere;
-        if (node.visible && s && eye.distanceTo(s.center) - s.radius > reach) { node.visible = false; hidden.push(node); }
+        if (node.visible && s && !node.userData.fogPinned && eye.distanceTo(s.center) - s.radius > reach) { node.visible = false; hidden.push(node); }
       }
     },
     restore() { while (hidden.length) hidden.pop().visible = true; },

@@ -1,13 +1,13 @@
 import { createCloverCampaign, CLOVER_STORY, ROOT_APPROACH, ARCHIVE_HALL, ARCHIVE_WALLS } from '../models/cloverCampaign.js';
 import { CLOVER_PLATEAUS } from '../models/cloverTerrain.js';
 import { ROOT_START, ROOT_LANDINGS, ROOT_OBSTACLES, ROOT_HEADINGS, ROOT_LIMITS, growRoots, rootConnects } from '../models/cloverGrowth.js';
-import { drawGrimoirePlaque } from './canvasText.js';
+import { signMaterial, pennant } from './signs.js';
 import { cloverGroundTexture } from './cloverDressing.js';
 import { guideYaw, visibleRoadSegments } from './cloverRoadLayout.js';
 import { SKY, SKY_ARRIVAL, SKY_JUMPS, SUMMIT_DOOR } from '../models/skyIsland.js';
 import { cliffBlock } from './cloverTerrain.js';
 import { createWaterSurface } from './waterfall.js';
-import { cloverShapes, banner } from './kingdomGates.js';
+import { cloverShapes } from './kingdomGates.js';
 import { dressLivingRoad, shrineLayout, ARCH_SPAN } from './cloverArchiveProps.js';
 import { createVineRoad } from './cloverVines.js';
 import { createTideHook } from './tideHook.js';
@@ -43,10 +43,7 @@ export function buildCloverCampaign({ scene, world, keys, ready, notify, onSigil
     return mesh;
   }
   function plaque(title, subtitle, x, y, z, width = 5, yaw = 0, bothSides = true) {
-    const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 256;
-    drawGrimoirePlaque(canvas.getContext('2d'), title, subtitle);
-    const texture = new THREE.CanvasTexture(canvas); texture.encoding = THREE.sRGBEncoding;
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(width, width / 4), new THREE.MeshBasicMaterial({ map: texture }));
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(width, width / 4), signMaterial('clover', [title, subtitle], width, width / 4));
     face.position.set(x, y, z); face.rotation.y = yaw; root.add(face);
     if (!bothSides) return;
     const back = face.clone(); back.rotation.y += Math.PI;
@@ -167,7 +164,7 @@ export function buildCloverCampaign({ scene, world, keys, ready, notify, onSigil
   const dummy = new THREE.Object3D();
   // Clover banners hang from the east beam beside the name board, clear of the east door.
   for (const z of [-413, -419.5]) {
-    const cloth = banner('#2f8f4e'); cloth.position.set(-25.45, 17.9, z); cloth.rotation.y = Math.PI / 2; root.add(cloth);
+    const cloth = pennant('clover', 'CLOVER'); cloth.position.set(-25.45, 17.9, z); cloth.rotation.y = Math.PI / 2; root.add(cloth);
   }
   // Gold four-leaf emblems on both roof gables, facing out: north (-z) over the ravine, south toward the terraces.
   const emblemGeometry = new THREE.ExtrudeGeometry(cloverShapes(1.4), { depth: .12, bevelEnabled: false });

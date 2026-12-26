@@ -109,7 +109,6 @@ and [the upstream license](vendor/simple-particle-effects-LICENSE.txt).
 | `assets/universal_animation_library_2standard/Universal Animation Library 2 [Standard]/Unreal-Godot/UAL2_Standard.glb` | [Universal Animation Library 2](https://quaternius.com/packs/universalanimationlibrary.html) (Quaternius, CC0), **Standard** pack |
 | `assets/universal_animation_library_2standard/Universal Animation Library 2 [Standard]/Female Mannequin/Unreal-Godot/Mannequin_F.glb` | Same pack as above |
 | `assets/animals/ShibaInu.gltf`, `assets/animals/Wolf.gltf`, `assets/animals/License.txt` | *Ultimate Animated Animal Pack* (Quaternius, CC0), `glTF/` folder. Only needed to rebuild `src/assets/dog.glb` / `hound.glb` with `tools/dog-builder.html`; not deployed |
-| `assets/shrine/WatchTower.glb` | [Watch Tower](https://poly.pizza/m/cMxuj2gt7D) |
 | `assets/crystals/BigCrystal.glb`, `assets/crystals/GemPink.glb` | [Big Crystal](https://poly.pizza/m/pf5lzmgr2J), [Gem Pink](https://poly.pizza/m/PJnKvWluqs) |
 
 ## 3. Run the game

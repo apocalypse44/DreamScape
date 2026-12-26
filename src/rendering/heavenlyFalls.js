@@ -1,7 +1,8 @@
 import { SKY_LAKE, HEAVENLY_RIM } from '../models/skyIsland.js';
-import { createWaterSurface, createSoftDot } from './waterfall.js';
+import { createWaterSurface } from './waterfall.js';
+import { createSoftDot } from './fx.js';
 import { loadModel } from './models.js';
-import { fitText } from './canvasText.js';
+import { signMaterial } from './signs.js';
 
 // Heavenly Falls: the ground-level landmark where the Sky Garden's four falls land.
 // A walkable fountain rim, paved plaza, benches, lamps, a tiered centre fountain and an
@@ -138,18 +139,7 @@ export function createHeavenlyFalls({ scene, world, onReady }) {
   colliders.push({ x: postX, z: postZ, radius: 0.3 });
 
   function sign(lines, x, y, z, ry, width, small = false) {
-    const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = small ? 512 : 256;
-    const g = canvas.getContext('2d');
-    g.fillStyle = '#2f3b36'; g.fillRect(0, 0, canvas.width, canvas.height);
-    g.strokeStyle = '#d9c99a'; g.lineWidth = 10; g.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
-    g.textAlign = 'center'; g.fillStyle = '#f4ead0';
-    lines.forEach((line, i) => {
-      g.font = i === 0 ? `bold ${small ? 72 : 96}px serif` : `${small ? 46 : 44}px serif`;
-      fitText(g, line, 512, (small ? 105 : 120) + i * (small ? 112 : 90) - (i ? 0 : 10), 940);
-    });
-    const texture = new THREE.CanvasTexture(canvas); texture.encoding = THREE.sRGBEncoding;
-    const material = new THREE.MeshBasicMaterial({ map: texture });
-    const height = width * canvas.height / canvas.width;
+    const height = width / (small ? 2 : 4), material = signMaterial('sky', lines, width, height);
     // Two front faces so the lettering reads correctly from both sides.
     for (const flip of [0, Math.PI]) {
       const m = add(new THREE.PlaneGeometry(width, height), material, x, y, z, ry + flip);

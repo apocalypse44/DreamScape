@@ -34,7 +34,7 @@ const vertexShader = /* glsl */`
 
 const fragmentShader = /* glsl */`
   uniform vec3 uZenith, uHorizon, uFogColor, uSunDirection;
-  uniform float uDaylight, uTwilight, uStars, uTime, uCloudCover, uStorm, uFlash, uCapture, uEvil, uHeart;
+  uniform float uDaylight, uTwilight, uStars, uTime, uCloudCover, uStorm, uFlash, uCapture, uEvil, uHeart, uTower;
   uniform vec3 uEvilClouds, uEvilFlash, uHeartFlash;
   uniform float uVortex, uVortexPhase;
   uniform vec3 uVortexDir;
@@ -113,6 +113,11 @@ const fragmentShader = /* glsl */`
       float n = cn.y;
       float cloud = cn.x * smoothstep(0.0, 0.12, d.y);
       vec3 cloudColor = mix(vec3(0.025, 0.035, 0.065), vec3(0.92, 0.94, 1.0), uDaylight);
+      // Over the Tower: sunlit tops and blue undersides, from how the cloud thickens toward the sun.
+      if (uTower > 0.001 && cloud > 0.01) {
+        float lit = clamp(0.62 + (n - cloudAt(normalize(d + uSunDirection * 0.07)).y) * 5.0, 0.0, 1.0);
+        cloudColor = mix(cloudColor, mix(vec3(0.42, 0.56, 0.80), vec3(1.35, 1.35, 1.36), lit), uTower * uDaylight);
+      }
       cloudColor = mix(cloudColor, vec3(0.08, 0.09, 0.13), uStorm * 0.8);
       cloudColor = mix(cloudColor, uEvilClouds, uEvil);
       cloudColor = mix(cloudColor, vec3(0.5, 0.06, 0.05), pull * 0.6);   // clouds redden as they are drawn in
@@ -148,7 +153,7 @@ export function createSky() {
     uDaylight: { value: 1 }, uTwilight: { value: 0 }, uStars: { value: 0 },
     uTime: { value: 0 }, uCloudCover: { value: 0.4 }, uStorm: { value: 0 }, uFlash: { value: 0 }, uCapture: { value: 0 },
     uVortex: { value: 0 }, uVortexPhase: { value: 0 }, uVortexDir: { value: new THREE.Vector3(0, 1, 0) },
-    uEvil: { value: 0 }, uHeart: { value: 0 }, uHeartFlash: { value: new THREE.Vector3(0.25, 1.1, 1.2) }, uEvilClouds: { value: new THREE.Vector3(...CONFIG.evil.clouds) }, uEvilFlash: { value: new THREE.Vector3(...CONFIG.evil.flash) },
+    uEvil: { value: 0 }, uHeart: { value: 0 }, uTower: { value: 0 }, uHeartFlash: { value: new THREE.Vector3(0.25, 1.1, 1.2) }, uEvilClouds: { value: new THREE.Vector3(...CONFIG.evil.clouds) }, uEvilFlash: { value: new THREE.Vector3(...CONFIG.evil.flash) },
   };
   const material = new THREE.ShaderMaterial({
     uniforms, vertexShader, fragmentShader, side: THREE.BackSide,

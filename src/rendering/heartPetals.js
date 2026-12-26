@@ -3,7 +3,7 @@
 // soft teal fireflies glow low over the ground at dusk as well. Both follow the player in a wrapping box,
 // so a few hundred are enough to fill the view.
 import { loadModelAsset } from './models.js';
-import { createSoftDot } from './waterfall.js';
+import { createSoftDot } from './fx.js';
 import { heartClimateAt } from '../models/climate.js';
 
 const PETAL = encodeURI('assets/Stylized Nature MegaKit[Standard]/glTF/Petal_2.gltf');

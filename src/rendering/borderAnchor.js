@@ -4,7 +4,10 @@
 // drop, the crystal goes dark and the sign reads that the settlement is free.
 import { WARD } from '../models/spadeCampaign.js';
 import { spadeHeight, spadeOutline } from '../models/spade.js';
+import { spadeAnchorPlaza } from './spadeMasonry.js';
+import { masonryMaterial } from './masonry.js';
 import { createHologram, hologramUniforms } from './hologram.js';
+import { signTexture } from './signs.js';
 
 const VIOLET = new THREE.Color(0xb48cff), IRON = new THREE.Color(0x4a4d63), DEAD = new THREE.Color(0x2a2833);
 const FIRE = new THREE.Color(0x8a4dff), FIRE_CORE = new THREE.Color(0xe2ccff);   // the Triad's cold fire
@@ -38,9 +41,12 @@ export function createBorderAnchor(root) {
   const iron = new THREE.MeshStandardMaterial({ color: 0x5a5d73, roughness: .5, metalness: .6, flatShading: true });
   const mark = new THREE.MeshBasicMaterial({ color: VIOLET.clone(), side: THREE.DoubleSide });
 
-  // Plinth, then two crossed spade pips so the obelisk reads as a spade from every side.
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1, 3.2), obsidian); plinth.position.y = .5; group.add(plinth);
-  const band = new THREE.Mesh(new THREE.BoxGeometry(3.4, .16, 3.4), iron); band.position.y = 1; group.add(band);
+  // Pavement, posts, plinth and claws are one mesh; the runes and channels in it glow in the anchor's colour.
+  const plaza = spadeAnchorPlaza(), runes = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  const stones = new THREE.Mesh(plaza.solid, masonryMaterial()); stones.castShadow = stones.receiveShadow = true; group.add(stones, new THREE.Mesh(plaza.light, runes));
+  const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  group.add(new THREE.Mesh(plaza.glow, glowMat));
+  // Two crossed spade pips, so the obelisk reads as a spade from every side.
   const pip = new THREE.ExtrudeGeometry(spadeOutline(), { depth: .9, bevelEnabled: true, bevelSize: .08, bevelThickness: .06, bevelSegments: 1, curveSegments: 8 })
     .translate(0, 0, -.45).scale(.27, .27, 1);
   const sigil = new THREE.ShapeGeometry(spadeOutline(), 8).scale(.085, .085, 1);
@@ -69,7 +75,7 @@ export function createBorderAnchor(root) {
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
   dome.position.y = heartY; group.add(dome);
 
-  // Chains from the obelisk to each corner post (posts: spadeStory.js, ±5 m, tops at 2.4 m). They stay
+  // Chains from the obelisk to each corner post (posts: spadeAnchorPlaza, ±5 m, tops at 2.4 m). They stay
   // inside the plaza: the houses stand just beyond the posts. One instanced batch; colour carries the pulse.
   const spans = [];
   for (const sx of [-1, 1]) for (const sz of [-1, 1])
@@ -155,18 +161,12 @@ export function createBorderAnchor(root) {
   veyr.root.position.y = -2.4; ghost.add(veyr.root);
 
   // The plaza sign, redrawn when the settlement is freed. It hangs above the projection.
-  const canvas = document.createElement('canvas'); canvas.width = 768; canvas.height = 128;
-  const texture = new THREE.CanvasTexture(canvas); texture.encoding = THREE.sRGBEncoding;
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(10, 10 / 6), new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide }));
+  const signs = [['spade', 'THE SETTLEMENT IS BOUND'], ['spadeFree', 'THE SETTLEMENT IS FREE']].map(([look, text]) => signTexture(look, [text, 'BORDER ANCHOR'], 10, 10 / 4.5));
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(10, 10 / 4.5), new THREE.MeshBasicMaterial({ map: signs[0], alphaTest: .5, side: THREE.DoubleSide }));
   group.add(sign);
   function writeSign(free) {
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = free ? '#1d2418' : '#11192b'; ctx.fillRect(0, 0, 768, 128);
-    ctx.strokeStyle = free ? '#e6c98a' : '#aebbd4'; ctx.strokeRect(8, 8, 752, 112);
-    ctx.font = '28px Georgia'; ctx.textAlign = 'center'; ctx.fillStyle = free ? '#f6e7c4' : '#e1e6f3';
-    ctx.fillText(free ? 'BORDER ANCHOR · THE SETTLEMENT IS FREE' : 'BORDER ANCHOR · THE SETTLEMENT IS BOUND', 384, 76, 724);
-    texture.needsUpdate = true;
-    sign.position.y = free ? 6.2 : 14.2;
+    sign.material.map = signs[+free];
+    sign.position.y = free ? 8 : 14.2;
   }
 
   let free = false, broke = Infinity, strikes = 0, glitch = 0, shake = 0, time = 0;
@@ -217,6 +217,8 @@ export function createBorderAnchor(root) {
       cage.rotation.y -= dt * (free ? 0 : .35);
       cage.rotation.x = ease(fallK) * .4;
       mark.color.copy(VIOLET).lerp(DEAD, fallK);
+      runes.color.copy(VIOLET).lerp(GOLD, fallK).multiplyScalar(free ? 1 : .9 + .25 * Math.sin(time * 2.4) + domeUniforms.uOpen.value * .6);
+      glowMat.color.copy(runes.color).multiplyScalar(.8);
 
       drawChains(fallK, free ? 1 - fallK : .6 + domeUniforms.uOpen.value * .4, time);
       drawFire(dt, time, fallK);

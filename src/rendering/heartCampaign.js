@@ -1,6 +1,7 @@
 import { createHeartCampaign, HEART_QUAKE } from '../models/heartCampaign.js';
 import { addShake } from './fx.js';
-import { createSoftDot, createWaterSurface } from './waterfall.js';
+import { createWaterSurface } from './waterfall.js';
+import { createSoftDot } from './fx.js';
 import { createWaterSpirit } from './waterSpirit.js';
 import { createGrapple } from '../models/grapple.js';
 

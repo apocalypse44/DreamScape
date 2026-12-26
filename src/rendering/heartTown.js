@@ -5,7 +5,10 @@
 // flowers bloom along the banks and the boats float.
 import { loadModel } from './models.js';
 import { createWaterSurface } from './waterfall.js';
+import { PAINT } from './masonry.js';
+import { repaint, mergeStill } from './repaint.js';
 import { TOWN_Y, CANAL, WALL, HALL } from '../models/heartTown.js';
+import { pennant } from './signs.js';
 
 const RED = 'assets/KayKit_Medieval_Hexagon_Pack_1.0_FREE/Assets/gltf/buildings/red/';
 const PROPS = 'assets/KayKit_Medieval_Hexagon_Pack_1.0_FREE/Assets/gltf/decoration/props/';
@@ -106,7 +109,7 @@ export function buildHeartTown({ scene, model, onReady }) {
   const cobble = new THREE.MeshStandardMaterial({ color: 0xb98c80, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   for (const r of town.streets) {
     const c = at((r.a0 + r.a1) / 2, (r.s0 + r.s1) / 2);
-    mesh(new THREE.BoxGeometry(r.s1 - r.s0, 0.08, r.a1 - r.a0), cobble, c.x, TOWN_Y + 0.02, c.z, axisYaw + Math.PI / 2).castShadow = false;
+    mesh(new THREE.BoxGeometry(r.s1 - r.s0, 0.08, r.a1 - r.a0), cobble, c.x, TOWN_Y + 0.02, c.z, axisYaw).castShadow = false;
   }
 
   // --- City walls: rose stone with battlements; solid to walk into. Towers are KayKit models (below). ---
@@ -152,7 +155,14 @@ export function buildHeartTown({ scene, model, onReady }) {
   platforms.push({ name: 'palace-stair', x: P.stair.x, z: P.stair.z, width: 6, top: plinthTop, bottom: TOWN_Y - 1, solid: true, ramp: true,
     topAt: (x, z) => TOWN_Y + P.rise * Math.max(0, Math.min(1, (stairFoot - local({ x, z }).side) / 8)),
     contains: (x, z, pad = 0) => { const q = local({ x, z }); return Math.abs(q.along - P.along) <= 3 + pad && q.side <= stairFoot + pad && q.side >= stairHead - pad; } });
+
+  // Plain boxes become laid stone, cobbles, boards and tiles. What moves is left alone; the rest merges.
+  const paints = new Map([[stone, { rgb: PAINT.rose, trim: PAINT.roseTrim, paved: true }], [darkStone, { rgb: PAINT.roseDark, paved: true }], [wood, { rgb: PAINT.roseWood, style: 'boards' }],
+    [cobble, { rgb: PAINT.cobble, paved: true }], [wallStone, { rgb: PAINT.rose, trim: PAINT.roseTrim, block: 2.3, cap: true }]]);
+  const wheels = [], fans = [], saws = [], blooms = [];
+  const moving = () => new Set([...waters.map(w => w.object), ...boats.map(b => b.boat), ...wheels, ...fans, ...saws, ...blooms]);
   buildHall(plinthTop);
+  repaint(root, paints, { moving: moving() });
 
   // Colliders are known up front (the game copies the list at startup, before models finish loading).
   for (const b of town.buildings) colliders.push({ x: b.x, z: b.z, radius: b.radius });
@@ -161,7 +171,6 @@ export function buildHeartTown({ scene, model, onReady }) {
   for (const p of town.towers) colliders.push({ x: p.x, z: p.z, radius: 3.2 });
   for (const p of town.windmills) colliders.push({ x: p.x, z: p.z, radius: 3.5 });
   for (const p of town.stalls) colliders.push({ x: p.x, z: p.z, radius: 1.2 });
-  const wheels = [], fans = [], saws = [], blooms = [];
   const place = (object, p, y, yaw) => { object.position.set(p.x, y, p.z); object.rotation.y = yaw; root.add(object); return object; };
   const stallModels = [[`${FANTASY}Stall_Cart_Empty.gltf`, 3], [`${PROPS}tent.gltf`, 3.2]];
   const clutter = [['barrel', 1], ['crate_A_big', 1], ['sack', 0.7], ['crate_long_A', 0.8]];
@@ -206,7 +215,7 @@ export function buildHeartTown({ scene, model, onReady }) {
       blooms.push(place(m.object, p, TOWN_Y, i * 1.3));
     })),
   ];
-  Promise.all(jobs).then(() => onReady?.(root));
+  Promise.all(jobs).then(() => { mergeStill(root, { moving: moving() }); onReady?.(root); });
 
   // --- The throne hall: a keep you walk into, like Spade's castle and Diamond's Artificers' Hall. Rose stone
   // walls with a doorway toward town, corner turrets with red cone roofs, a battlemented parapet; inside, a red
@@ -214,9 +223,11 @@ export function buildHeartTown({ scene, model, onReady }) {
   function buildHall(floor) {
     const { a0, a1, s0, s1, height: H, wall: T, door, doorHeight } = HALL, ac = (a0 + a1) / 2, sc = (s0 + s1) / 2;
     const hallStone = new THREE.MeshStandardMaterial({ color: 0xd8b4a8, roughness: 0.85, flatShading: true });
+    paints.set(hallStone, { rgb: PAINT.roseTrim, trim: PAINT.rose, block: 1.4 });
     const roofRed = new THREE.MeshStandardMaterial({ color: 0xb8323a, roughness: 0.7, flatShading: true });
+    paints.set(roofRed, { rgb: PAINT.redTile });
     const gold = new THREE.MeshStandardMaterial({ color: 0xffd36b, roughness: 0.35, metalness: 0.75 });
-    const velvet = new THREE.MeshStandardMaterial({ color: 0x9a1f34, roughness: 0.95 });
+    const velvet = new THREE.MeshLambertMaterial({ color: new THREE.Color(0xa3203a).convertSRGBToLinear() }); // Lambert: the bright sky washes a standard material to pink
     const rose = new THREE.MeshStandardMaterial({ color: 0xff9ab0, emissive: 0xc8406a, emissiveIntensity: 0.7, roughness: 0.1, transparent: true, opacity: 0.85 });
     // A box on the town's own axes: dAlong along the canal axis, dSide across it.
     const box = (material, along, side, y, dAlong, h, dSide, parent = root) => {
@@ -282,7 +293,7 @@ export function buildHeartTown({ scene, model, onReady }) {
     }
     // Heart banners on the long walls' inner faces, between the windows.
     for (const along of [a0 + T / 2 + 0.06, a1 - T / 2 - 0.06]) for (const side of [s0 + 7.5, s1 - 7.5]) {
-      box(velvet, along, side, floor + 5.5, 0.06, 4.4, 1.7);
+      const cloth = pennant('heart', 'HEART', 1.9), p = at(along, side); cloth.position.set(p.x, floor + 7.75, p.z); cloth.rotation.y = axisYaw + (along > ac ? Math.PI : 0); root.add(cloth);
       box(gold, along, side, floor + 7.75, 0.1, 0.14, 1.9);
     }
     // Lanterns hang from the ceiling; they light with the town (lampMaterial).

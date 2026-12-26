@@ -1,6 +1,6 @@
 import { RIDGE, RIDGE_PATH, RIDGE_MARKERS, createRidgeExploration } from '../models/ridge.js';
 import { loadModel } from './models.js';
-import { fitText } from './canvasText.js';
+import { signMaterial } from './signs.js';
 
 export function createRidge({ scene, world, onReady }) {
   const root = new THREE.Group();
@@ -49,17 +49,9 @@ export function createRidge({ scene, world, onReady }) {
     root.add(mesh);
     return mesh;
   });
-  const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 320;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#344638'; ctx.fillRect(0, 0, 1024, 320);
-  ctx.fillStyle = '#edf0cf'; ctx.textAlign = 'center'; ctx.font = 'bold 68px sans-serif';
-  fitText(ctx, 'GRIMOIRE RIDGE', 512, 90, 960);
-  ctx.font = '42px sans-serif'; fitText(ctx, 'Follow the stone spiral to the summit', 512, 165, 960);
-  fitText(ctx, 'Jump the terrace banks for a shortcut', 512, 222, 960);
-  fitText(ctx, 'Discover 3 golden exploration crystals', 512, 282, 960);
-  const texture = new THREE.CanvasTexture(canvas); texture.encoding = THREE.sRGBEncoding;
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(4, 1.25),
-    new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide }));
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(4, 1.25), signMaterial('tower', ['Grimoire Ridge', 'Follow the stone spiral to the summit',
+    'Jump the terrace banks for a shortcut', 'Discover 3 golden exploration crystals'], 4, 1.25));
+  sign.material.side = THREE.DoubleSide;
   sign.position.set(entrance.x, 0, entrance.z - 3.6); sign.rotation.y = -Math.PI / 2;
   root.add(sign); grounded.push({ object: sign, offset: 1.7 });
   // Two low marker stones identify the trail without blocking it.

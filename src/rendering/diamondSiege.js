@@ -55,7 +55,7 @@ export function buildDiamondSiege({ scene, kingdom }) {
 
   // --- Slate wall round the Barracks, with a brass coping. ---
   const wall = layout.wall;
-  const blocks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 1.6, 1.04), new THREE.MeshStandardMaterial({ color: 0x4a5568, roughness: 0.85, flatShading: true }), wall.length);
+  const blocks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 1.6, 1.04), new THREE.MeshLambertMaterial({ color: new THREE.Color(0x6b768c).convertSRGBToLinear() }), wall.length);
   const coping = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 0.12, 1.04), new THREE.MeshStandardMaterial({ color: 0xb08d57, roughness: 0.35, metalness: 0.8 }), wall.length);
   wall.forEach((p, i) => {
     const next = wall[(i + 1) % wall.length], alongU = Math.abs(next.u - p.u) > Math.abs(next.v - p.v);
@@ -79,7 +79,7 @@ export function buildDiamondSiege({ scene, kingdom }) {
 
   const toPlayer = new THREE.Vector3();
   return {
-    root, colliders, layout,
+    root, colliders, layout, moving: () => tracked.map(t => t.object),
     update(dt, chaos, player) {
       // Intact ballistas track the player in chaos (they only aim), and settle back in calm.
       for (const t of tracked) {

@@ -1,3 +1,4 @@
+import { addOutline, addRim } from './outline.js';
 import { loadModel } from './models.js';
 import { createTravelerMotion } from '../models/travelerMotion.js';
 import { pickExpression } from '../models/faceExpression.js';
@@ -119,7 +120,7 @@ export function createTravelerCharacter({ scene, state, player, surfaceAt, terra
     const ramp = new THREE.DataTexture(new Uint8Array([105, 105, 105, 185, 185, 185, 255, 255, 255]), 3, 1, THREE.RGBFormat);
     ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
     const look = skinning => [
-      new THREE.MeshToonMaterial({ vertexColors: true, skinning, gradientMap: ramp, side: THREE.DoubleSide }),
+      addRim(new THREE.MeshToonMaterial({ vertexColors: true, skinning, gradientMap: ramp, side: THREE.DoubleSide })),
       new THREE.MeshBasicMaterial({ vertexColors: true, skinning, toneMapped: false }),
     ];
     const skinned = look(true), rigid = look(false);
@@ -134,6 +135,7 @@ export function createTravelerCharacter({ scene, state, player, surfaceAt, terra
       o.material = Array.isArray(o.material) ? o.material.map(m => m.name === 'TravelerGlow' ? set[1] : set[0]) : set[0];
       o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
     });
+    addOutline(model);
     cape.sort((a, b) => a.bone.name.localeCompare(b.bone.name));
     modelScale = model.children[0]?.scale.x || 1;
     mixer = new THREE.AnimationMixer(model);

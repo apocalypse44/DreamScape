@@ -1,9 +1,9 @@
+import { createGrimoireTower, TOWER_TOP } from './grimoireTower.js';
 import { SHRINE } from '../models/quest.js';
 import { loadModel, makeGlow } from './models.js';
 
 const CALM_COLOR = new THREE.Color(0x7fe8ff);
 const CHAOS_COLOR = new THREE.Color(0xff5a2a);
-const TOWER_HEIGHT = 10;
 
 function createBeam(height, radius, color, opacity) {
   const beam = new THREE.Mesh(
@@ -27,14 +27,13 @@ export function createShrine({ scene, terrainHeight, quest }) {
   const colliders = [];
   let crystalMaterials = [];
   root.position.set(SHRINE.x, terrainHeight(SHRINE.x, SHRINE.z) - 0.2, SHRINE.z);
+  light.position.y = -8; // the glow still pools on the plaza, not up at the spire
   crystal.add(light, beam);
   root.add(crystal);
   scene.add(root);
 
-  loadModel('assets/shrine/WatchTower.glb', TOWER_HEIGHT).then(({ object, size }) => {
-    root.add(object);
-    colliders.push({ x: SHRINE.x, z: SHRINE.z, radius: Math.max(size.x, size.z) * 0.45 });
-  }).catch(error => console.warn('Shrine model could not load.', error));
+  const tower = createGrimoireTower(); root.add(tower.root);
+  colliders.push({ x: SHRINE.x, z: SHRINE.z, radius: 2.8 });
 
   loadModel('assets/crystals/BigCrystal.glb', 1.8).then(({ object }) => {
     crystalMaterials = makeGlow(object, CALM_COLOR, 0.8);
@@ -91,12 +90,13 @@ export function createShrine({ scene, terrainHeight, quest }) {
       root.updateMatrixWorld(true);
       return crystal.getWorldPosition(new THREE.Vector3());
     },
-    update(dt, elapsed) {
+    update(dt, elapsed, daylight = 1) {
+      tower.update(elapsed, daylight);
       root.position.set(SHRINE.x, terrainHeight(SHRINE.x, SHRINE.z) - 0.2, SHRINE.z);
       color.lerp(quest.wantsChaos() ? CHAOS_COLOR : CALM_COLOR, 1 - Math.exp(-3 * dt));
       // The crystal pulses while the shrine is speaking, and dims when it is drowned out.
       const glow = !quest.nearShrine ? 0.8 : quest.drowned ? 0.3 : 1.4 + Math.sin(elapsed * 5) * 0.5;
-      crystal.position.y = TOWER_HEIGHT + 1.6 + Math.sin(elapsed * 1.2) * 0.3;
+      crystal.position.y = TOWER_TOP + 1.6 + Math.sin(elapsed * 1.2) * 0.3;
       crystal.rotation.y = elapsed * 0.5;
       light.color.copy(color);
       light.intensity = glow * 2;
