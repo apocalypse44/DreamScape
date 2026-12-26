@@ -50,7 +50,48 @@ export function skyFlightPose(from, to, elapsed) {
     charge: Math.min(1, elapsed/.6), arrival: Math.max(0, Math.min(1,(elapsed-3.2)/.6)) };
 }
 
+// The Four Rivers: each fall belongs to a kingdom and sleeps as a trickle until its dew-light, hidden elsewhere in the
+// garden, is poured into its spring. With all four awake the water carries travellers down to the fountain and back up.
+const river = (name, color, edge, t, light) => {
+  const a = outline[edge], b = outline[(edge + 1) % outline.length], mx = a[0] + (b[0] - a[0]) * t, mz = a[1] + (b[1] - a[1]) * t;
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1]); let nx = (b[1] - a[1]) / length, nz = -(b[0] - a[0]) / length;
+  if (nx * mx + nz * mz < 0) { nx = -nx; nz = -nz; }
+  const lip = { x: SKY.x + mx + nx * .5, z: SKY.z + mz + nz * .5 }, cx = SKY.x + 2, cz = SKY.z - 2; // the basin's centre (SKY_LAKE)
+  const arc = Math.max(.5, Math.min(3.5, 26 - Math.hypot(lip.x - cx, lip.z - cz))); // the water leaps out this far, inside the rim
+  const landing = { x: lip.x + nx * arc, z: lip.z + nz * arc }, far = Math.hypot(landing.x - cx, landing.z - cz), yaw = Math.atan2(nx, nz);
+  return Object.freeze({ name, color, nx, nz, lip, arc, landing, yaw, light: { x: SKY.x + light[0], z: SKY.z + light[1], top: light[2] },
+    basin: { x: SKY.x + mx - nx * 3.6, z: SKY.z + mz - nz * 3.6 }, stand: { x: SKY.x + mx - nx * 6.1, z: SKY.z + mz - nz * 6.1, top: SKY.top, yaw },
+    shore: { x: cx + (landing.x - cx) / far * 34, z: cz + (landing.z - cz) / far * 34, top: 1.6, yaw } });
+};
+export const SKY_RIVERS = Object.freeze([
+  river('CLOVER', 0x39c46c, 0, .85, [-5, -16, 68]), river('HEART', 0xff6f8f, 2, .8, [-14, 10, 64]),
+  river('DIAMOND', 0xffc04a, 4, .3, [32, -12, 66]), river('SPADE', 0x9a7bff, 6, .5, [10, -4, 64])]);
+/** Riding a river: a hop over the spring, along the falling water, then a skip across the lake to the shore. Up is the same path back. */
+export function riverRidePose(r, down, from, elapsed) {
+  const progress = Math.max(0, Math.min(1, (elapsed - .6) / 2.6)), s = progress * progress * (3 - 2 * progress), u = down ? s : 1 - s;
+  const mix = (a, b, k) => a + (b - a) * k, out = d => [r.lip.x + r.nx * d, r.lip.z + r.nz * d];
+  let x, z, top;
+  if (u < .2) { const k = u / .2, [ex, ez] = out(.9); x = mix(r.stand.x, ex, k); z = mix(r.stand.z, ez, k); top = SKY.top + Math.sin(k * Math.PI) * 1.8; }
+  else if (u < .8) { const k = (u - .2) / .6; [x, z] = out(.9 + Math.sin(k * Math.PI / 2) * r.arc); top = mix(SKY.top, 3, k); }
+  else { const k = (u - .8) / .2, [ex, ez] = out(.9 + r.arc); x = mix(ex, r.shore.x, k); z = mix(ez, r.shore.z, k); top = mix(3, r.shore.top, k) + Math.sin(k * Math.PI) * 1.6; }
+  const charge = Math.min(1, elapsed / .6);
+  if (charge < 1) { x = mix(from.x, x, charge); z = mix(from.z, z, charge); top = mix(from.top, top, charge); }
+  return { x, z, top, progress, yaw: r.yaw, river: true, phase: elapsed < .6 ? 'charge' : elapsed < 3.2 ? 'flight' : 'arrival', charge, arrival: Math.max(0, Math.min(1, (elapsed - 3.2) / .6)) };
+}
+
 export function createSkyJourney() {
+  let rivers = [0, 0, 0, 0], note = '', noteTime = 0; // each river: 0 asleep, 1 its light is carried, 2 awake
+  const close = (p, at, top, reach = 3.4) => Math.hypot(p.x - at.x, p.z - at.z) < reach && Math.abs(p.y - 2.05 - top) < 1.5;
+  const awake = () => rivers.filter(r => r === 2).length;
+  /** The river this traveller could use E on, from the garden (its spring) or, once all four run, from the shore. */
+  const riverAt = p => SKY_RIVERS.findIndex((r, i) => visiting ? rivers[i] && close(p, r.basin, SKY.top) && (rivers[i] === 1 || awake() === 4) : awake() === 4 && close(p, r.shore, r.shore.top, 2.6));
+  const riverHint = p => {
+    const i = riverAt(p); if (i >= 0) return !visiting ? `E · RIDE THE ${SKY_RIVERS[i].name} RIVER UP TO THE SKY GARDEN` : rivers[i] === 1 ? `E · POUR THE ${SKY_RIVERS[i].name} LIGHT INTO ITS SPRING` : `E · RIDE THE ${SKY_RIVERS[i].name} RIVER DOWN`;
+    if (noteTime > 0) return note;
+    if (!visiting) return awake() < 4 && SKY_RIVERS.some(r => close(p, r.shore, r.shore.top, 4)) ? 'THIS RIVER SLEEPS · WAKE ALL FOUR SPRINGS IN THE SKY GARDEN ABOVE' : null;
+    const s = SKY_RIVERS.findIndex((r, k) => close(p, r.basin, SKY.top) && rivers[k] !== 1); if (s < 0) return null;
+    return rivers[s] ? `THE ${SKY_RIVERS[s].name} RIVER RUNS · ${awake()} OF 4 AWAKE` : `THE ${SKY_RIVERS[s].name} SPRING SLEEPS · FIND ITS LIGHT IN THE GARDEN`;
+  };
   let visiting = false, pressed = false, transition = null, awakened = false, secret = false;
   let cinematic = null;
   const near = (p, door) => Math.hypot(p.x - door.x, p.z - door.z) < 4.5 && Math.abs(p.y - 2.05 - door.top) < 2;
@@ -60,23 +101,34 @@ export function createSkyJourney() {
     get cinematic() { return cinematic; },
     get awakened() { return awakened; },
     get secret() { return secret; },
+    get rivers() { return rivers; },
+    snapshot: () => ({ rivers: [...rivers] }),
+    restore(saved) { if (saved?.rivers?.length === 4) rivers = saved.rivers.map(r => r === 2 ? 2 : r === 1 ? 1 : 0); },
     // True where E belongs to the gateway (other E actions such as petting should yield).
-    atDoor(position) { return transition !== null || near(position, visiting ? SKY_DOOR : SUMMIT_DOOR); },
+    atDoor(position) { return transition !== null || near(position, visiting ? SKY_DOOR : SUMMIT_DOOR) || riverAt(position) >= 0; },
     update(dt, position, interact, locked) {
       const rising = interact && !pressed; pressed = interact;
       const door = visiting ? SKY_DOOR : SUMMIT_DOOR;
-      let target = null;
+      let target = null, sound = null;
+      noteTime = Math.max(0, noteTime - dt);
+      if (visiting && !transition) SKY_RIVERS.forEach((r, i) => { if (!rivers[i] && close(position, r.light, r.light.top, 1.7)) { rivers[i] = 1; sound = 'light'; note = `THE ${r.name} LIGHT FOLLOWS YOU · CARRY IT TO ITS SPRING AT THE GARDEN'S EDGE`; noteTime = 6; } });
       if (!transition && locked && rising && near(position, door)) transition = { time: 0,
         from: {x:position.x,z:position.z,top:position.y-2.05}, to: visiting ? SUMMIT_ARRIVAL : SKY_ARRIVAL };
+      else if (!transition && locked && rising) {
+        const i = riverAt(position);
+        if (i >= 0 && rivers[i] === 1) { rivers[i] = 2; sound = 'river'; noteTime = 7;
+          note = awake() === 4 ? 'ALL FOUR RIVERS RUN · THE GREAT FOUNTAIN WAKES BELOW · PRESS E AT A SPRING TO RIDE DOWN' : `THE ${SKY_RIVERS[i].name} RIVER RUNS · ${awake()} OF 4 AWAKE`; }
+        else if (i >= 0) transition = { time: 0, river: SKY_RIVERS[i], from: {x:position.x,z:position.z,top:position.y-2.05}, to: visiting ? SKY_RIVERS[i].shore : SKY_RIVERS[i].stand };
+      }
       let fade = 0;
       cinematic = null;
       if (transition) {
         transition.time += dt;
-        cinematic = skyFlightPose(transition.from, transition.to, transition.time);
+        cinematic = transition.river ? riverRidePose(transition.river, visiting, transition.from, transition.time) : skyFlightPose(transition.from, transition.to, transition.time);
         const ahead=skyFlightPose(transition.from,transition.to,transition.time+.03);
         const dx = cinematic.phase==='charge' ? transition.to.x-transition.from.x : ahead.x-cinematic.x;
         const dz = cinematic.phase==='charge' ? transition.to.z-transition.from.z : ahead.z-cinematic.z;
-        cinematic.yaw = cinematic.progress<.98 ? Math.atan2(-dx,-dz) : transition.to.yaw;
+        if (!transition.river) cinematic.yaw = cinematic.progress<.98 ? Math.atan2(-dx,-dz) : transition.to.yaw;
         fade = cinematic.phase==='arrival' ? Math.sin(cinematic.arrival*Math.PI)*.35 : 0;
         if (transition.time >= SKY_TRAVEL_SECONDS) {
           visiting = !visiting; target = transition.to;
@@ -89,13 +141,13 @@ export function createSkyJourney() {
         ? visiting ? 'E · RETURN TO CLOVER SUMMIT' : 'E · ENTER THE FLOATING SKY GARDEN'
         : visiting ? secret && SKY_SECRET.contains(position.x, position.z) ? 'STARLIGHT PERCH · HIDDEN ISLAND DISCOVERED'
           : awakened ? 'SKY GARDEN AWAKENED · THE STARLIGHT LEDGES LEAD EAST TO THE HIGHEST PERCH' : 'SKY GARDEN · FOLLOW THE STONES TO THE ANCIENT CRYSTAL' : null;
-      return { target, flight: cinematic, fade: Math.max(0, fade), hint: cinematic ?
-        cinematic.phase==='charge' ? 'GATEWAY AWAKENING…' : cinematic.phase==='flight' ? 'RIDING THE STARLIGHT' : 'ARRIVING…' : hint };
+      return { target, sound, flight: cinematic, fade: Math.max(0, fade), hint: cinematic ?
+        cinematic.river ? 'RIDING THE RIVER' : cinematic.phase==='charge' ? 'GATEWAY AWAKENING…' : cinematic.phase==='flight' ? 'RIDING THE STARLIGHT' : 'ARRIVING…' : riverHint(position) || hint };
     },
     recovery(player) {
       return visiting && player.position.y - 2.05 < 60 ? SKY_ARRIVAL : null;
     },
-    reset() { visiting = pressed = awakened = secret = false; transition = cinematic = null; }
+    reset() { visiting = pressed = awakened = secret = false; transition = cinematic = null; rivers = [0, 0, 0, 0]; noteTime = 0; }
   };
 }
 

@@ -454,7 +454,7 @@ export function startGame(ui, { testStartId = null, playtest = null, saves = nul
   // Console handles for demos and report screenshots, e.g. dreamscape.kamui.pulse(), dreamscape.navigation.toggle().
   // player/movement allow e.g. dreamscape.movement.teleport({ x: -480, z: 0, top: 16.12 }) for screenshots.
   window.dreamscape = { fogCull, renderer, scene, camera, mana, motes, kamui, navigation, state, quest, clock: atmosphere.clock, spade, clover: livingRoad, startup, music, player, movement, inventory, character, companion, encounters, npcs };
-  window.dreamscape.wild = wild; window.dreamscape.reset = reset;
+  window.dreamscape.heart = heart; window.dreamscape.wild = wild; window.dreamscape.reset = reset; window.dreamscape.sky = skyIsland; // e.g. dreamscape.sky.journey.restore({ rivers: [2, 2, 2, 2] })
   window.dreamscape.diamond = diamond; // Diamond chapter: e.g. dreamscape.diamond.model.relay.snapshotView()
   // Diamond's shots are laid out from its gate. The flyover and the power-up stream terrain along the camera.
   for (const [name, shot] of Object.entries(DIAMOND_SHOTS)) {
@@ -595,7 +595,7 @@ export function startGame(ui, { testStartId = null, playtest = null, saves = nul
 
   // Autosave (models/saveGame.js): every few seconds while the traveller stands free, so no scene, page or fight is
   // ever cut in half by it. The position is the last solid footing outside the Sky Garden and the boss arenas.
-  const story = { quest, spade, clover: livingRoad.model, heart: heart.model, diamond: diamond.model, inventory, mana, won: bosses.won, wild };
+  const story = { quest, spade, clover: livingRoad.model, heart: heart.model, diamond: diamond.model, inventory, mana, won: bosses.won, wild, sky: skyIsland.journey };
   let saveIn = 4, canSave = false, footing = null;
   const save = () => { if (canSave && footing) saves?.write({ seed: world.seed, at: footing, hour: atmosphere.clock.hour, ...takeSnapshot(story) }); };
   function autosave(dt, free) {
@@ -656,7 +656,7 @@ export function startGame(ui, { testStartId = null, playtest = null, saves = nul
     heart.update(dt, player, state, inHeart, streamFocus);
     tidewell.update(dt, streamFocus);
     heartAir.update(dt, player.position, { chaos: state.chaos, restored: heart.model.sigil });
-    if (!houndScene.active) skyIsland.update(dt, player, keys, state, target => movement.teleport(target));
+    if (!houndScene.active) skyIsland.update(dt, player, keys, state, target => { movement.teleport(target); if (target.top < 20) clover.leaveCourse(); }); // a river ride down is not a fall off the summit
     const moveBlocked = skyIsland.journey.blocked || houndScene.active;
     const moveDt = startup.ready ? dt : 0;
     // Heart's Tide Hook (hold Q at a floating crystal): while the rope holds the body, it replaces the controller.
@@ -699,7 +699,7 @@ export function startGame(ui, { testStartId = null, playtest = null, saves = nul
     }
     if (diamond.model.stage !== diamondStage) { diamondStage = diamond.model.stage; if (diamondStage === 'report') cloverScenes.queue('diamond-power'); }
     livingRoad.update(dt, player, state, startup.ready && !houndScene.active && !doorScene.active && !skyIsland.journey.blocked); // Clover chapter (cutscenes pause its input via state.cinematic)
-    heavenly.update(dt, player.position);
+    heavenly.update(dt, player.position, skyIsland.flow);
     if (!state.cinematic) { // flashbacks stage their own cast
       npcs.setHidden('Nim', !heart.model.available);
       for (const f of homecomers) npcs.setHidden(f.name, !heart.model.sigil); // they come home with the water
@@ -812,7 +812,7 @@ export function startGame(ui, { testStartId = null, playtest = null, saves = nul
         prepared: !world.pendingChunks && props.prepared });
       if (phase === 'warmup') {
         // Every model is in place: join what never moves (rendering/repaint.js). Each part lists what does.
-        for (const part of [clover, skyIsland, heavenly, diamondDustward, diamondRow, diamondSiege]) mergeStill(part.root, { moving: new Set(part.moving?.()) });
+        for (const part of [clover, livingRoad, skyIsland, heavenly, diamondQuarry, diamondSigns, diamondDustward, diamondRow, diamondSiege]) mergeStill(part.root, { moving: new Set(part.moving?.()) });
         // All startup assets are now installed: at full resolution, draw every object once (hidden ones
         // too) and run the Kamui warp once, behind the intro, then wait for real render/upload frames.
         renderer.setPixelRatio(resolution.ratio);

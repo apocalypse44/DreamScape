@@ -4,9 +4,10 @@
 // No new lights: lanterns and crystals glow through their materials. In chaos the crystals
 // turn Triad violet.
 
-const CRYSTAL = new THREE.Color(0xcfe9ff), CRYSTAL_GLOW = new THREE.Color(0x3a6f9a);
-const VIOLET = new THREE.Color(0xb48cff), VIOLET_GLOW = new THREE.Color(0x5a1f9a);
-const TIMBER = 0x6b4a2b, IRON = 0x3b3f46;
+import { gem, gemColor, gemMaterial, paint } from './gems.js';
+
+const CRYSTAL = gemColor(0x7cc6ff), VIOLET = gemColor(0xa06cff);
+const TIMBER = 0x75532f, IRON = 0x3b3f46;
 
 // quarry: world.quarry. layout: the Diamond campaign layout (Orin, fragments, board).
 // surfaceHeight(x, z): the drawn ground height.
@@ -30,12 +31,11 @@ export function buildDiamondQuarry({ scene, quarry, layout, surfaceHeight }) {
     return out;
   }
   const dummy = new THREE.Object3D();
-  const crystalMat = new THREE.MeshStandardMaterial({ color: CRYSTAL.clone(), emissive: CRYSTAL_GLOW.clone(), emissiveIntensity: 0.6,
-    roughness: 0.15, metalness: 0.1, flatShading: true, transparent: true, opacity: 0.92 });
+  const crystalMat = gemMaterial(0x7cc6ff);
 
   // Cut stumps: hexagonal prisms sawn flat, left where the workers stopped. Benches and floor edge.
   const stumpSpots = [...ring(15.2, 11, 0.3), ...ring(21.8, 15, 0.1), ...ring(10.2, 7, 0.5)];
-  const stumps = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.7, 0.85, 1, 6), crystalMat, stumpSpots.length);
+  const stumps = new THREE.InstancedMesh(gem(new THREE.CylinderGeometry(0.7, 0.85, 1, 6)), crystalMat, stumpSpots.length);
   stumpSpots.forEach((p, k) => {
     const h = 0.6 + ((p.i * 37) % 10) / 10 * 1.4;
     dummy.position.set(p.x, surfaceHeight(p.x, p.z) + h / 2 - 0.1, p.z);
@@ -50,7 +50,7 @@ export function buildDiamondQuarry({ scene, quarry, layout, surfaceHeight }) {
 
   // Uncut clusters on the rim: three leaning shards each, the seams the quarry was dug for.
   const rimSpots = ring(28.5, 12, 0.2);
-  const shards = new THREE.InstancedMesh(new THREE.CylinderGeometry(0, 0.9, 1, 6), crystalMat, rimSpots.length * 3);
+  const shards = new THREE.InstancedMesh(gem(new THREE.CylinderGeometry(0, 0.9, 1, 6)), crystalMat, rimSpots.length * 3);
   rimSpots.forEach((p, k) => {
     const y = surfaceHeight(p.x, p.z);
     for (let s = 0; s < 3; s++) {
@@ -68,8 +68,7 @@ export function buildDiamondQuarry({ scene, quarry, layout, surfaceHeight }) {
   root.add(shards);
 
   // Timber derricks on the rim, each hoisting a cut crystal block over the pit.
-  const timber = new THREE.MeshStandardMaterial({ color: TIMBER, roughness: 0.9, flatShading: true });
-  const iron = new THREE.MeshStandardMaterial({ color: IRON, roughness: 0.6, metalness: 0.5 });
+  const timber = paint(TIMBER), iron = paint(IRON);
   const hoisted = [];
   for (const angle of [Math.PI * 0.62, -Math.PI * 0.55]) {
     const base = quarry.at(Math.cos(angle) * 27, Math.sin(angle) * 27);
@@ -93,7 +92,7 @@ export function buildDiamondQuarry({ scene, quarry, layout, surfaceHeight }) {
     }
     const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 4, 4), iron);
     rope.position.set(0, 7.1, 8.2);
-    const block = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.3, 1.3), crystalMat);
+    const block = new THREE.Mesh(gem(new THREE.OctahedronGeometry(1, 0)), crystalMat);
     block.position.set(0, 4.5, 8.2);
     derrick.add(rope, block);
     hoisted.push(block);
@@ -144,7 +143,7 @@ export function buildDiamondQuarry({ scene, quarry, layout, surfaceHeight }) {
     cart.add(wheel);
   }
   for (let s = 0; s < 4; s++) { // crystal load
-    const piece = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), crystalMat);
+    const piece = new THREE.Mesh(gem(new THREE.OctahedronGeometry(0.38, 0)), crystalMat);
     piece.position.set((s % 2 - 0.5) * 0.6, 1.25 + (s > 1 ? 0.2 : 0), (s < 2 ? -0.4 : 0.4));
     piece.scale.y = 1.5;
     cart.add(piece);
@@ -228,7 +227,7 @@ export function buildDiamondQuarry({ scene, quarry, layout, surfaceHeight }) {
     return { k, points };
   });
 
-  const tint = new THREE.Color(), glow = new THREE.Color();
+  const tint = new THREE.Color();
   let time = 0, shown = -1;
   return {
     root, colliders,
@@ -249,9 +248,7 @@ export function buildDiamondQuarry({ scene, quarry, layout, surfaceHeight }) {
       const c = Math.round(Math.max(0, Math.min(1, (chaos - 0.3) / 0.4)) * 50) / 50;
       if (c === shown) return;
       shown = c;
-      crystalMat.color.copy(tint.copy(CRYSTAL).lerp(VIOLET, c));
-      crystalMat.emissive.copy(glow.copy(CRYSTAL_GLOW).lerp(VIOLET_GLOW, c));
-      crystalMat.emissiveIntensity = 0.6 + c * 0.8;
+      crystalMat.color.copy(tint.copy(CRYSTAL).lerp(VIOLET, c)).multiplyScalar(1 + c * .35);
     },
   };
 }

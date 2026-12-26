@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 const source=readFileSync(new URL('../src/models/skyIsland.js',import.meta.url),'utf8');
-const {createSkyJourney,skyFlightPose,SKY_TRAVEL_SECONDS,SKY_MAIN,SKY_ARRIVAL,SUMMIT_ARRIVAL,SKY_SECRET,SUMMIT_DOOR,SKY_DOOR}=await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+const {createSkyJourney,skyFlightPose,SKY_TRAVEL_SECONDS,SKY_MAIN,SKY_ARRIVAL,SUMMIT_ARRIVAL,SKY_SECRET,SUMMIT_DOOR,SKY_DOOR,SKY_RIVERS,riverRidePose,SKY_LAKE,HEAVENLY_RIM}=await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 const position = p => ({x:p.x,y:p.top+2.05,z:p.z});
 function travel(j,p) {
   j.update(.01,position(p),false,true);
@@ -56,4 +56,35 @@ test('missed island jumps recover at island height and reset clears discoveries 
 test('the visible irregular island outline is the collision footprint',()=>{
   assert.equal(SKY_MAIN.contains(SKY_ARRIVAL.x,SKY_ARRIVAL.z),true);
   assert.equal(SKY_MAIN.contains(SKY_MAIN.x+23,SKY_MAIN.z+20),false);
+});
+
+test('each river wakes only when its own light reaches its spring, then all four can be ridden both ways',()=>{
+  const j=createSkyJourney(),go=(p,top)=>position({...p,top}),press=p=>{j.update(.01,p,false,true);return j.update(.01,p,true,true);};
+  assert.equal(press(go(SKY_RIVERS[0].shore,1.6)).flight,null,'asleep: no ride up');
+  travel(j,SUMMIT_DOOR);
+  for(const r of SKY_RIVERS){
+    press(go(r.basin,64));assert.equal(j.rivers.includes(1),false,'a spring gives nothing without its light');
+    assert.equal(j.update(.01,go(r.light,r.light.top),false,true).sound,'light');
+    assert.equal(press(go(r.basin,64)).sound,'river');
+  }
+  assert.deepEqual(j.rivers,[2,2,2,2]);
+  const kept=createSkyJourney();kept.restore(JSON.parse(JSON.stringify(j.snapshot())));kept.restore(undefined);assert.deepEqual(kept.rivers,[2,2,2,2]);
+  for(const r of SKY_RIVERS){
+    assert.deepEqual(travel(j,{...r.basin,top:64}),r.shore);assert.equal(j.visiting,false);
+    assert.deepEqual(travel(j,r.shore),r.stand);assert.equal(j.visiting,true);
+  }
+  j.reset();assert.deepEqual(j.rivers,[0,0,0,0]);
+});
+test('rides are smooth, stay outside the island and land on open ground; springs stand on it',()=>{
+  for(const r of SKY_RIVERS){
+    for(const down of [true,false]){
+      const from=down?r.stand:r.shore,to=down?r.shore:r.stand;let prev=riverRidePose(r,down,from,0);
+      for(let t=0;t<=SKY_TRAVEL_SECONDS;t+=.01){const p=riverRidePose(r,down,from,t);
+        assert.ok(Math.hypot(p.x-prev.x,p.z-prev.z,p.top-prev.top)<1.2,`${r.name} jumps at ${t}`);
+        if(SKY_MAIN.contains(p.x,p.z))assert.ok(p.top>=63.99,`${r.name} goes through the island`);prev=p;}
+      assert.ok(Math.hypot(prev.x-to.x,prev.z-to.z,prev.top-to.top)<.01);
+    }
+    assert.ok(SKY_MAIN.contains(r.basin.x,r.basin.z)&&SKY_MAIN.contains(r.stand.x,r.stand.z));
+    assert.ok(Math.hypot(r.landing.x-SKY_LAKE.x,r.landing.z-SKY_LAKE.z)<HEAVENLY_RIM.inner-3);
+  }
 });

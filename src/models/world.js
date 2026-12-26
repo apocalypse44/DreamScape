@@ -30,7 +30,7 @@ export function createWorld({ scene, state, player, onChunk }) {
   const BIOMES = {
     hub:   { name:"GRIMOIRE TOWER", route:"CENTER", banner:"#c6ff65", ground:0x5b7633, fog:0x0b1716, sky:0xbdebd3, roughness:0.2, kind:"hub" },
     north: { name:"CLOVER KINGDOM", route:"N · NORTH", banner:"#8fe36b", ground:0x2e8656, fog:0x071b18, sky:0xbdebd3, roughness:0.1, kind:"trees" },
-    east:  { name:"HEART KINGDOM", route:"E · EAST", banner:"#ff6b6b", ground:0x8a3328, fog:0x290a09, sky:0xff765b, roughness:0.92, kind:"crystals" },
+    east:  { name:"HEART KINGDOM", route:"E · EAST", banner:"#ff6b6b", ground:0x7c4034, fog:0x290a09, sky:0xff765b, roughness:0.92, kind:"crystals" },
     south: { name:"DIAMOND KINGDOM", route:"S · SOUTH", banner:"#ffd36b", ground:0xc29c5e, fog:0x291e13, sky:0xffd28a, roughness:0.32, kind:"pillars" },
     west:  { name:"SPADE KINGDOM", route:"W · WEST", banner:"#b9a6ff", ground:0xaab9d1, fog:0x161e35, sky:0xa9bce7, roughness:0.48, kind:"wisps" }
   };

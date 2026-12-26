@@ -81,11 +81,15 @@ function layTorus(m, R, tube, arc, p) {
 
 /** Any other shape (cliffs, ribs): its own faces, painted in uneven bands of rock. y is the height above the root. */
 function layRock(m, geometry, matrix, p) {
+  let top = 0; if (p.moss) { geometry.computeBoundingBox(); top = geometry.boundingBox.max.y + matrix.elements[13]; }
   const at = geometry.attributes.position, idx = geometry.index, n = idx ? idx.count : at.count, v = [0, 1, 2].map(() => new THREE.Vector3());
   for (let i = 0; i < n; i += 3) {
     for (let k = 0; k < 3; k++) { const j = idx ? idx.getX(i + k) : i + k; v[k].set(at.getX(j), at.getY(j), at.getZ(j)).applyMatrix4(matrix); }
     const c = v.map(q => { const wave = q.y * 1.15 + Math.sin(q.x * .31) * .7 + Math.sin(q.z * .27 + 1) * .7, band = Math.sin(wave * 2.1) * .5 + Math.sin(wave * 5.3) * .5; return .82 + band * .16; }), k = .88 + m.rnd() * .24;
-    m.tri(...v.map(q => [q.x, q.y, q.z]), p.rgb, c.map(q => q * k));
+    // moss: green runs down from the turf in uneven tongues, and the foot is dark with water
+    const y = (v[0].y + v[1].y + v[2].y) / 3, green = p.moss ? Math.max(0, Math.min(.85, 1.15 - (top - y) / (2.2 + Math.sin(v[0].x * .9 + v[0].z * .7) * 1.5) + (m.rnd() - .5) * .5)) : 0;
+    const rgb = green ? p.rgb.map((a, j) => a + (PAINT.moss[j] * .8 - a) * green) : p.rgb, wet = p.moss ? w => Math.max(.55, Math.min(1, .75 + (w.y + 2) * .08)) : () => 1;
+    m.tri(...v.map(q => [q.x, q.y, q.z]), rgb, c.map((q, j) => q * k * wet(v[j])));
   }
 }
 

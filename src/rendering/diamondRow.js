@@ -1,11 +1,12 @@
 // Diamond · Artificers' Row (Phase 3). Four open-front workshops on a paved street west of the
 // quarry, each hiding a conduit fragment on its bench, and Orin's Artificers' Hall at the street's
-// end: slate walls with crystal windows, a tiled floor, a slate round-tile roof, a forge, benches,
+// end: sandstone walls with crystal windows, a tiled floor, a teal roof, a forge, benches, all laid by diamondMasonry.js,
 // shelves and the Connector Study Wall (E turns its pages). One warm light inside the hall, like the
 // Rootkeeper Archive. Layout and the study pages: src/models/diamondRow.js. Kit models: Fantasy Props
-// and Medieval Village (Quaternius, CC0); missing models only log a warning.
-import { PAINT } from './masonry.js';
-import { repaint } from './repaint.js';
+// (Quaternius, CC0); missing models only log a warning.
+import { masonryMaterial } from './masonry.js';
+import { gem, gemMaterial, matteModel, paint } from './gems.js';
+import { artificersHall, workshop } from './diamondMasonry.js';
 import { loadModel } from './models.js';
 import { createRow, SHOPS, SHOP, HALL, STREET, STUDY, studyPage } from '../models/diamondRow.js';
 import { DIAMOND_BASE } from '../models/diamond.js';
@@ -13,9 +14,7 @@ import { hasSide, DIRS } from '../models/diamondWfc.js';
 import { signMaterial, signLines } from './signs.js';
 
 const PROPS = 'assets/Fantasy Props MegaKit[Standard]/Exports/glTF/';
-const VILLAGE = 'assets/Medieval Village MegaKit[Standard]/glTF/';
-const STEEL = 'assets/CorrugatedSteel005_1K-JPG/CorrugatedSteel005_1K-JPG_';
-const BRASS = 0xb08d57, SLATE = 0x4a5568, WOOD = 0x6b5038, CANVAS = [0xc9a24a, 0x5a6f86, 0x8a4b3a, 0x6f7a52];
+const BRASS = 0xb08d57;
 // Yaw that turns a kit model (front +z = +u) to face +u, -u, +v, -v.
 const FACE = { '+u': 0, '-u': Math.PI, '+v': -Math.PI / 2, '-v': Math.PI / 2 };
 const TRADES = {
@@ -97,34 +96,20 @@ export function buildDiamondRow({ scene, kingdom, keys, notify }) {
     mesh.position.set(-v, y, u); mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh;
   };
   const kit = (path, u, v, height, facing, y = 0) => loadModel(encodeURI(path), height).then(({ object }) => {
-    object.position.set(-v, y, u); object.rotation.y = FACE[facing]; frame.add(object); return object;
+    matteModel(object); object.position.set(-v, y, u); object.rotation.y = FACE[facing]; frame.add(object); return object;
   }).catch(error => console.warn(`Artificers' Row: ${path} unavailable.`, error));
 
-  const wood = new THREE.MeshStandardMaterial({ color: WOOD, roughness: 0.95, flatShading: true });
-  const planks = new THREE.MeshStandardMaterial({ color: 0x5a4330, roughness: 0.95 });
-  const brass = new THREE.MeshStandardMaterial({ color: BRASS, roughness: 0.35, metalness: 0.8 });
-  const slate = new THREE.MeshStandardMaterial({ color: SLATE, roughness: 0.85, flatShading: true });
-  const crystal = new THREE.MeshStandardMaterial({ color: 0xcfe9ff, emissive: 0x3a6f9a, emissiveIntensity: 0.6, roughness: 0.1, metalness: 0.3, flatShading: true });
-  const steelTex = name => { const t = new THREE.TextureLoader().load(`${STEEL}${name}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 2); return t; };
-  const steel = new THREE.MeshStandardMaterial({ map: steelTex('Color'), normalMap: steelTex('NormalGL'), color: 0xa08a70, roughness: 0.55, metalness: 0.45 });
+  const brass = paint(BRASS), crystal = gemMaterial(0xbfe6ff), brick = paint(0x5a3a2e), solid = masonryMaterial(), lit = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  const stand = ({ solid: s, light: l }, x, z, yaw, material = solid) => { for (const [g, mat] of [[s, material], [l, lit]]) { const mesh = new THREE.Mesh(g, mat); mesh.position.set(x, 0, z); mesh.rotation.y = yaw; mesh.castShadow = mesh.receiveShadow = mat === solid; frame.add(mesh); } };
 
   // --- Workshops ---
-  SHOPS.forEach((shop, n) => {
+  const house = workshop(SHOP.w, SHOP.d, SHOP.h);
+  SHOPS.forEach(shop => {
     const { w, d, h } = SHOP, f = shop.face, back = shop.v - f * d / 2, front = shop.v + f * d / 2, trade = TRADES[shop.trade];
     const toward = f > 0 ? '+v' : '-v';
-    box(planks, shop.u, shop.v, 0.06, w, 0.12, d);
-    box(wood, shop.u, back, h / 2, w, h, 0.25);
-    for (const s of [-1, 1]) {
-      box(wood, shop.u + s * w / 2, (back + front - f * 0.4) / 2, h / 2, 0.25, h, d - 0.4);
-      box(wood, shop.u + s * (w / 2 - 0.1), front - f * 0.2, h / 2, 0.3, h, 0.3);           // front posts
-    }
-    const roof = box(steel, shop.u, shop.v + f * 0.3, h + 0.3, w + 0.8, 0.08, d + 1.2); roof.rotation.z = 0.14 * f;
-    const awning = box(new THREE.MeshStandardMaterial({ color: CANVAS[n % CANVAS.length], roughness: 0.9, side: THREE.DoubleSide }),
-      shop.u, front + f * 0.9, h - 0.35, w - 0.4, 0.04, 1.8); awning.rotation.z = 0.32 * f;
-    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, w + 0.6, 8), brass);
-    pipe.rotation.x = Math.PI / 2; pipe.position.set(-(back + f * 0.25), h - 0.2, shop.u); frame.add(pipe);
+    stand(house, -shop.v, shop.u, FACE[toward]);
     const sign = label(trade.sign, { width: 3.4, height: 0.6 });
-    sign.position.set(-(front + f * 0.05), h + 0.55, shop.u); sign.rotation.y = FACE[toward]; frame.add(sign);
+    sign.position.set(-(front + f * 0.08), h + 0.5, shop.u); sign.rotation.y = FACE[toward]; frame.add(sign);
     // Workbench against the back wall; the fragment floats in front of it (drawn by diamondCampaign.js).
     kit(`${PROPS}Workbench.gltf`, shop.u, back + f * 0.65, 1, toward);
     block(shop.u, back + f * 0.65, 0.7);
@@ -133,17 +118,18 @@ export function buildDiamondRow({ scene, kingdom, keys, notify }) {
       block(shop.u + du, back + f * dv, 0.5);
     }
     if (trade.hearth) {                                  // a small brick hearth with live coals
-      box(new THREE.MeshStandardMaterial({ color: 0x5a3a2e, roughness: 0.95, flatShading: true }), shop.u + 2.6, back + f * 2.4, 0.5, 1.4, 1, 1.2);
+      box(brick, shop.u + 2.6, back + f * 2.4, 0.5, 1.4, 1, 1.2);
       box(new THREE.MeshBasicMaterial({ color: 0xff7a2e }), shop.u + 2.6, back + f * 2.4, 1.02, 1, 0.04, 0.8);
     }
     if (trade.offcuts) for (let k = 0; k < 6; k++) {
-      const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.16 + (k % 3) * 0.05, 0), crystal);
+      const c = new THREE.Mesh(gem(new THREE.OctahedronGeometry(0.16 + (k % 3) * 0.05, 0)), crystal);
       c.position.set(-(back + f * (1.1 + (k % 2) * 0.3)), 1.02, shop.u - 1.6 + k * 0.6); c.scale.y = 1.6; frame.add(c);
     }
   });
 
   // --- Orin's Artificers' Hall ---
   const { u0, u1, v0, v1, h: H, door } = HALL, uc = (u0 + u1) / 2, vc = (v0 + v1) / 2, T = 0.6;
+  const slate = paint(0x4a5568); // never drawn: these boxes only answer the camera
   const doorLo = STREET.v - door / 2, doorHi = STREET.v + door / 2;
   box(slate, u0, (v0 + doorLo) / 2, H / 2, T, H, doorLo - v0, obstacleFrame);
   box(slate, u0, (doorHi + v1) / 2, H / 2, T, H, v1 - doorHi, obstacleFrame);
@@ -152,67 +138,30 @@ export function buildDiamondRow({ scene, kingdom, keys, notify }) {
   box(slate, uc, v0, H / 2, u1 - u0, H, T, obstacleFrame);
   box(slate, uc, v1, H / 2, u1 - u0, H, T, obstacleFrame);
   box(slate, uc, vc, H + 0.15, u1 - u0 + T, 0.3, v1 - v0 + T, obstacleFrame);         // ceiling
-  // Brass bands at the base and eaves, crystal windows in the long walls.
-  for (const y of [0.25, H - 0.35]) {
-    box(brass, uc, v0, y, u1 - u0 + 0.1, 0.18, T + 0.08); box(brass, uc, v1, y, u1 - u0 + 0.1, 0.18, T + 0.08);
-    box(brass, u1, vc, y, T + 0.08, 0.18, v1 - v0 + 0.1);
-  }
-  const glass = new THREE.MeshStandardMaterial({ color: 0xbfe6ff, emissive: 0x4a8fc0, emissiveIntensity: 0.55, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.85 });
-  for (const u of [85.5, 90, 94.5]) for (const v of [v0, v1]) {
-    box(glass, u, v, 3.6, 1.5, 2.4, T + 0.1);
-    box(brass, u, v, 4.85, 1.7, 0.14, T + 0.14); box(brass, u, v, 2.35, 1.7, 0.14, T + 0.14);
-  }
-  // Door frame and a gold diamond keystone, a sign over it.
-  for (const s of [-1, 1]) box(brass, u0 - 0.05, STREET.v + s * (door / 2 + 0.1), 2.1, T + 0.2, 4.2, 0.2);
-  const key = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), new THREE.MeshStandardMaterial({ color: 0xffd36b, emissive: 0x6a4a10, emissiveIntensity: 0.5, metalness: 0.75, roughness: 0.3 }));
-  key.scale.set(0.5, 1.3, 1); key.position.set(-STREET.v, 4.6, u0 - 0.4); frame.add(key);
+  obstacleFrame.children.forEach(o => { o.visible = false; });
+  const hall = artificersHall({ w: v1 - v0, d: u1 - u0, h: H, door, thick: T, windows: [85.5, 90, 94.5].map(u => u - uc), hearth: { x: vc - 48.4, z: 96.2 - uc } });
+  stand(hall.outside, -vc, uc, 0); stand(hall.inside, -vc, uc, 0, new THREE.MeshBasicMaterial({ vertexColors: true }));
   const hallSign = label('ARTIFICERS’ HALL', { width: 5, height: 0.8 });
-  hallSign.position.set(-STREET.v, 5.6, u0 - 0.34); hallSign.rotation.y = FACE['-u']; frame.add(hallSign);
-  // Tiled floor: slate squares with brass seams.
-  const tiles = document.createElement('canvas'); tiles.width = tiles.height = 128;
-  const tg = tiles.getContext('2d'); tg.fillStyle = '#3a414d'; tg.fillRect(0, 0, 128, 128);
-  tg.fillStyle = '#454d5b'; tg.fillRect(0, 0, 64, 64); tg.fillRect(64, 64, 64, 64);
-  tg.strokeStyle = '#8d7346'; tg.lineWidth = 3; tg.strokeRect(0, 0, 128, 128); tg.beginPath(); tg.moveTo(64, 0); tg.lineTo(64, 128); tg.moveTo(0, 64); tg.lineTo(128, 64); tg.stroke();
-  const tileTex = new THREE.CanvasTexture(tiles); tileTex.wrapS = tileTex.wrapT = THREE.RepeatWrapping; tileTex.repeat.set((v1 - v0) / 2.4, (u1 - u0) / 2.4);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(v1 - v0 - T, u1 - u0 - T), new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.set(-vc, 0.05, uc); floor.receiveShadow = true; frame.add(floor);
-  // Slate round-tile roof (Medieval Village kit, recoloured), standing on the ceiling.
-  loadModel(encodeURI(`${VILLAGE}Roof_RoundTiles_8x12.gltf`), 1).then(({ object, size }) => {
-    object.traverse(child => { if (child.isMesh) { child.material = child.material.clone(); child.material.map = null; child.material.color.set(0x3d4a5e); } });
-    object.scale.set((v1 - v0 + 1.6) / size.x, 4, (u1 - u0 + 1.6) / size.z); object.position.set(-vc, H + 0.3, uc);
-    frame.add(object);
-  }).catch(error => console.warn('Artificers’ Hall roof unavailable.', error));
-  // The forge: brick hearth, coals, a chimney through the roof.
-  const brick = new THREE.MeshStandardMaterial({ color: 0x5a3a2e, roughness: 0.95, flatShading: true });
-  box(brick, 96.2, 48.4, 0.7, 2.4, 1.4, 2.6); box(brick, 96.9, 48.4, H / 2 + 2, 1, H + 4, 1.2);
-  box(new THREE.MeshBasicMaterial({ color: 0xff7a2e }), 95.6, 48.4, 1.42, 1.2, 0.05, 1.8);
+  hallSign.position.set(-STREET.v, 5.6, u0 - 0.5); hallSign.rotation.y = FACE['-u']; frame.add(hallSign);
   block(96.2, 48.4, 1.6);
   for (const [model, u, v, height, facing, radius] of HALL_PROPS) {
     kit(`${PROPS}${model}.gltf`, u, v, height, facing, model === 'Lantern_Wall' ? 3.4 : model === 'Peg_Rack' ? 1.4 : ['Scroll_1', 'Book_Stack_2'].includes(model) ? 0.9 : 0);
     block(u, v, radius);
   }
-  // Hanging crystal lamps on brass rods, and the hall's one warm light.
-  for (const u of [85.5, 90, 94.5]) {
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.4, 4), brass); rod.position.set(-vc, H - 0.7, u);
-    const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.4, 0), crystal); lamp.scale.y = 1.6; lamp.position.set(-vc, H - 1.8, u);
-    frame.add(rod, lamp);
-  }
+  // The hall's one real light, for the people and props in it: the walls carry their own lamplight.
   const light = new THREE.PointLight(0xffd8a0, 1.3, 20, 1.6); light.position.set(-vc, H - 2.2, uc); frame.add(light);
 
   // --- The Connector Study Wall ---
   const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 512;
   const studyTex = new THREE.CanvasTexture(canvas);
   const panel = new THREE.Mesh(new THREE.PlaneGeometry(STUDY.width, STUDY.height), new THREE.MeshBasicMaterial({ map: studyTex }));
-  panel.position.set(-STUDY.v, 1.1 + STUDY.height / 2, STUDY.u - 0.02); panel.rotation.y = FACE['-u']; frame.add(panel);
+  panel.position.set(-STUDY.v, 1.1 + STUDY.height / 2, STUDY.u - 0.22); panel.rotation.y = FACE['-u']; frame.add(panel);
   for (const [dv, dy, sw, sh] of [[0, STUDY.height / 2 + 0.12, STUDY.width + 0.4, 0.2], [0, -STUDY.height / 2 - 0.12, STUDY.width + 0.4, 0.2],
     [STUDY.width / 2 + 0.12, 0, 0.2, STUDY.height], [-STUDY.width / 2 - 0.12, 0, 0.2, STUDY.height]])
-    box(brass, STUDY.u - 0.05, STUDY.v + dv, 1.1 + STUDY.height / 2 + dy, 0.1, sh, sw);
+    box(brass, STUDY.u - 0.2, STUDY.v + dv, 1.1 + STUDY.height / 2 + dy, 0.1, sh, sw);
   let pageIndex = 0;
   const showPage = () => { drawStudy(canvas.getContext('2d'), canvas.width, canvas.height, studyPage(pageIndex), `${pageIndex % 6 + 1} / 6`); studyTex.needsUpdate = true; };
   showPage();
-
-  repaint(root, new Map([[wood, { rgb: PAINT.timber, style: 'boards' }], [planks, { rgb: PAINT.timber, paved: true }], [slate, { rgb: PAINT.ash, trim: PAINT.ashTrim, block: 1.3 }], [brick, { rgb: PAINT.brick, block: .6 }]]));
-
 
   let held = false, hinted = false;
   return {

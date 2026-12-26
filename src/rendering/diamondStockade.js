@@ -3,6 +3,9 @@
 // sentry tower, and six workers. When the relay's pulse runs (stage 'report'), the buried conduit
 // lights from the escape-gate port to the gate, the sigil breaks, the chains shatter to the ground,
 // the gate swings open and the workers walk out. Timing and positions: src/models/diamondStockade.js.
+import { masonryMaterial } from './masonry.js';
+import { gem, gemMaterial, matteModel, paint } from './gems.js';
+import { fencePost } from './diamondMasonry.js';
 import { loadModel } from './models.js';
 import { stockadeLayout, workerAt, releaseState, GATE_HALF, RELEASE } from '../models/diamondStockade.js';
 import { STOCKADE } from '../models/diamond.js';
@@ -10,6 +13,7 @@ import { STOCKADE } from '../models/diamond.js';
 const HEX = 'assets/KayKit_Medieval_Hexagon_Pack_1.0_FREE/Assets/gltf/';
 const PARTICLES = 'assets/kenney_particle-pack/PNG (Transparent)/';
 const VIOLET = new THREE.Color(0xb48cff), IRON = new THREE.Color(0x4a4650);
+const LINK = new THREE.Color(0x7a3fe0).convertSRGBToLinear();
 const CONDUIT_OFF = new THREE.Color(0x2a3340), CONDUIT_ON = new THREE.Color(0xbff3ff), CONDUIT_HEAD = new THREE.Color(0xffffff);
 // [model path, u, v, height, collider radius]
 const CAMP = [
@@ -40,14 +44,12 @@ export function buildDiamondStockade({ scene, kingdom, surfaceHeight, actor }) {
   const quarry = kingdom.layout.center;
   const texture = name => new THREE.TextureLoader().load(encodeURI(PARTICLES + name));
 
-  const slate = new THREE.MeshStandardMaterial({ color: 0x3e4552, roughness: 0.85, flatShading: true });
-  const barMat = new THREE.MeshStandardMaterial({ color: 0xcfe9ff, emissive: 0x2a4f70, emissiveIntensity: 0.5, roughness: 0.1, metalness: 0.3, flatShading: true });
-  const chainMat = new THREE.MeshStandardMaterial({ color: VIOLET.clone(), emissive: 0x5a1f9a, emissiveIntensity: 0.9, roughness: 0.35, metalness: 0.7 });
+  const slate = paint(0x3e4552), barMat = gemMaterial(0x9fd8ff), chainMat = new THREE.MeshLambertMaterial({ color: LINK.clone(), emissive: new THREE.Color(0x3a1080), emissiveIntensity: 0.9 });
 
   // --- Fence posts and crystal bars. ---
-  const postMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.38, 3.4, 6), slate, layout.posts.length);
+  const postMesh = new THREE.InstancedMesh(fencePost(), masonryMaterial(), layout.posts.length);
   layout.posts.forEach((p, i) => {
-    dummy.position.set(p.x, ground(p) + 1.7, p.z); dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); postMesh.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(p.x, ground(p), p.z); dummy.rotation.set(0, into, 0); dummy.updateMatrix(); postMesh.setMatrixAt(i, dummy.matrix);
     colliders.push({ x: p.x, z: p.z, radius: 0.45 });
   });
   const bars = [];
@@ -56,19 +58,20 @@ export function buildDiamondStockade({ scene, kingdom, surfaceHeight, actor }) {
     for (let s = 1; s < n; s++) bars.push({ x: a.x + (b.x - a.x) * s / n, z: a.z + (b.z - a.z) * s / n });
     for (let s = 0.5; s < n; s += 1.2) { const t = s / n; colliders.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, radius: 0.35 }); }
   }
-  const barMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.08, 2.9, 6), barMat, bars.length);
+  const barMesh = new THREE.InstancedMesh(gem(new THREE.CylinderGeometry(0.03, 0.1, 2.9, 5)), barMat, bars.length);
   bars.forEach((p, i) => { dummy.position.set(p.x, ground(p) + 1.45, p.z); dummy.updateMatrix(); barMesh.setMatrixAt(i, dummy.matrix); });
   root.add(postMesh, barMesh);
 
   // --- The gate: two barred leaves hinged on the gap's posts. ---
   const g = layout.gate, gy = ground(g.centre);
   const across = new THREE.Vector3(...(() => { const a = kingdom.at(44 - 1, STOCKADE.v1), b = kingdom.at(44 + 1, STOCKADE.v1); return [b.x - a.x, 0, b.z - a.z]; })()).normalize();
+  const barShape = gem(new THREE.CylinderGeometry(0.05, 0.05, 2.7, 5));
   const leaves = [-1, 1].map(side => {
     const hinge = new THREE.Group();
     hinge.position.set(g.centre.x + across.x * side * GATE_HALF, gy, g.centre.z + across.z * side * GATE_HALF);
     hinge.rotation.y = Math.atan2(across.x, across.z); // local +z runs along the fence
     for (let s = 0.25; s < GATE_HALF; s += 0.42) {
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.7, 6), barMat);
+      const bar = new THREE.Mesh(barShape, barMat);
       bar.position.set(0, 1.4, -side * s); hinge.add(bar);
     }
     for (const y of [0.5, 2.5]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, GATE_HALF), slate); rail.position.set(0, y, -side * GATE_HALF / 2); hinge.add(rail); }
@@ -77,7 +80,7 @@ export function buildDiamondStockade({ scene, kingdom, surfaceHeight, actor }) {
   });
   const gateBlock = { x: g.centre.x, z: g.centre.z, radius: GATE_HALF - 0.2 };
   colliders.push(gateBlock);
-  const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 2 * GATE_HALF + 1.2), slate);
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 2 * GATE_HALF + 2.4), slate);
   lintel.position.set(g.centre.x, gy + 3.6, g.centre.z);
   lintel.rotation.y = Math.atan2(across.x, across.z);
   root.add(lintel);
@@ -136,6 +139,7 @@ export function buildDiamondStockade({ scene, kingdom, surfaceHeight, actor }) {
   for (const item of CAMP) { if (!byModel.has(item[0])) byModel.set(item[0], []); byModel.get(item[0]).push(item); }
   for (const [path, list] of byModel) {
     loadModel(encodeURI(`${HEX}${path}.gltf`), list[0][3]).then(({ object }) => {
+      matteModel(object);
       for (const [, u, v, height] of list) {
         const p = kingdom.at(u, v), copy = object.clone(true);
         copy.scale.multiplyScalar(height / list[0][3]);
@@ -147,6 +151,7 @@ export function buildDiamondStockade({ scene, kingdom, surfaceHeight, actor }) {
   }
   const sentryAt = kingdom.at(SENTRY.u, SENTRY.v);
   loadModel(encodeURI(`${HEX}${SENTRY.path}.gltf`), SENTRY.height).then(({ object }) => {
+    matteModel(object);
     object.traverse(child => { if (child.isMesh) { child.material = child.material.clone(); child.material.color.lerp(VIOLET, 0.55); } });
     object.position.set(sentryAt.x, surfaceHeight(sentryAt.x, sentryAt.z), sentryAt.z); object.rotation.y = into;
     root.add(object);
@@ -166,7 +171,7 @@ export function buildDiamondStockade({ scene, kingdom, surfaceHeight, actor }) {
   const color = new THREE.Color();
   function reset() {
     releasedAt = null; shown = -1; settled = false;
-    placeLinks(0); chainMat.color.copy(VIOLET); chainMat.emissiveIntensity = 0.9;
+    placeLinks(0); chainMat.color.copy(LINK); chainMat.emissiveIntensity = 0.9;
     for (let i = 0; i < conduit.count; i++) conduit.setColorAt(i, CONDUIT_OFF);
     conduit.instanceColor.needsUpdate = true;
     sigil.visible = true; sigil.scale.setScalar(1); ringMat.opacity = 1; aura.material.opacity = 1;
@@ -201,7 +206,7 @@ export function buildDiamondStockade({ scene, kingdom, surfaceHeight, actor }) {
       }
       // Chains: shatter, fall and turn to dull iron on the ground.
       if (t !== null && t >= RELEASE.sigil && !settled) { placeLinks(Math.min(t - RELEASE.sigil, RELEASE.shatter)); settled = st.shatter >= 1; }
-      chainMat.color.copy(color.copy(VIOLET).lerp(IRON, st.shatter));
+      chainMat.color.copy(color.copy(LINK).lerp(IRON, st.shatter));
       chainMat.emissiveIntensity = (1 - st.shatter) * (0.9 + chaos * 0.6 * Math.sin(time * 6));
       const sparkT = t === null ? -1 : t - RELEASE.sigil;
       for (const s of sparks) {

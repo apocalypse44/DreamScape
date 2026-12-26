@@ -2,9 +2,12 @@
 // wrecks the workers made of them, inside a sharpened log palisade; KayKit Medieval Hexagon barracks,
 // archery range and a violet Triad sentry tower inside a slate wall; gold flags at both gates. In chaos
 // the intact ballistas swing round to follow the player. Layout: src/models/diamondSiege.js.
+import { masonryMaterial } from './masonry.js';
+import { matteModel } from './gems.js';
+import { barracksWall, gatePier, stake } from './diamondMasonry.js';
 import { loadModel } from './models.js';
 import { siegeLayout } from '../models/diamondSiege.js';
-import { DIAMOND_BASE } from '../models/diamond.js';
+import { DIAMOND_BASE, SIEGE_YARD, BARRACKS } from '../models/diamond.js';
 
 const HEX_PROPS = 'assets/KayKit_Medieval_Hexagon_Pack_1.0_FREE/Assets/gltf/decoration/props/';
 const VIOLET = new THREE.Color(0xb48cff);
@@ -28,6 +31,7 @@ export function buildDiamondSiege({ scene, kingdom }) {
   for (const it of items) { if (!byPath.has(it.path)) byPath.set(it.path, []); byPath.get(it.path).push(it); colliders.push({ x: it.x, z: it.z, radius: it.radius }); }
   for (const [path, list] of byPath) {
     loadModel(encodeURI(`assets/${path}`), list[0].height).then(({ object }) => {
+      matteModel(object, /castle-kit|kenney/i.test(path) ? 0x8fae9c : 0xd8d2cc);
       for (const it of list) {
         const copy = object.clone(true);
         copy.scale.multiplyScalar(it.height / list[0].height);
@@ -41,36 +45,41 @@ export function buildDiamondSiege({ scene, kingdom }) {
 
   // --- Log palisade round the Siege Yard: sharpened stakes, instanced. ---
   const logs = layout.palisade;
-  const stakeMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.95, flatShading: true });
-  const stakes = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.26, 2.6, 6), stakeMat, logs.length);
-  const tips = new THREE.InstancedMesh(new THREE.ConeGeometry(0.22, 0.6, 6), stakeMat, logs.length);
+  const stakes = new THREE.InstancedMesh(stake(), masonryMaterial(), logs.length);
   logs.forEach((p, i) => {
     const lean = Math.sin(p.u * 3.1 + p.v * 1.7) * 0.04, h = 0.92 + Math.abs(Math.sin(p.u * 7 + p.v * 5)) * 0.16;
-    dummy.position.copy(local(p.u, p.v, 1.3 * h)); dummy.rotation.set(lean, 0, -lean); dummy.scale.set(1, h, 1); dummy.updateMatrix(); stakes.setMatrixAt(i, dummy.matrix);
-    dummy.position.y = 2.6 * h + 0.3; dummy.scale.set(1, 1, 1); dummy.updateMatrix(); tips.setMatrixAt(i, dummy.matrix);
+    dummy.position.copy(local(p.u, p.v)); dummy.rotation.set(lean, i * 2.4, -lean); dummy.scale.set(1, h, 1); dummy.updateMatrix(); stakes.setMatrixAt(i, dummy.matrix);
     colliders.push({ x: p.x, z: p.z, radius: 0.5 });
   });
-  stakes.castShadow = tips.castShadow = true;
-  frame.add(stakes, tips);
+  stakes.castShadow = true;
+  frame.add(stakes);
 
-  // --- Slate wall round the Barracks, with a brass coping. ---
+  // --- The royal wall round the Barracks, gold-tipped. ---
   const wall = layout.wall;
-  const blocks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 1.6, 1.04), new THREE.MeshLambertMaterial({ color: new THREE.Color(0x6b768c).convertSRGBToLinear() }), wall.length);
-  const coping = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 0.12, 1.04), new THREE.MeshStandardMaterial({ color: 0xb08d57, roughness: 0.35, metalness: 0.8 }), wall.length);
+  const blocks = new THREE.InstancedMesh(barracksWall(), masonryMaterial(), wall.length);
   wall.forEach((p, i) => {
     const next = wall[(i + 1) % wall.length], alongU = Math.abs(next.u - p.u) > Math.abs(next.v - p.v);
-    dummy.position.copy(local(p.u, p.v, 0.8)); dummy.rotation.set(0, alongU ? 0 : Math.PI / 2, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); blocks.setMatrixAt(i, dummy.matrix);
-    dummy.position.y = 1.66; dummy.updateMatrix(); coping.setMatrixAt(i, dummy.matrix);
+    dummy.position.copy(local(p.u, p.v)); dummy.rotation.set(0, alongU ? 0 : Math.PI / 2, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); blocks.setMatrixAt(i, dummy.matrix);
     colliders.push({ x: p.x, z: p.z, radius: 0.5 });
   });
   blocks.castShadow = true;
-  frame.add(blocks, coping);
+  frame.add(blocks);
+
+  // --- Lantern piers either side of both gates. ---
+  const pier = gatePier(), at = [[SIEGE_YARD.gate, SIEGE_YARD.v0], [BARRACKS.gate, BARRACKS.v1]].flatMap(([u, v]) => [-3.6, 3.6].map(s => ({ u: u + s, v })));
+  for (const [geometry, material] of [[pier.solid, masonryMaterial()], [pier.light, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })]]) {
+    const piers = new THREE.InstancedMesh(geometry, material, at.length); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
+    at.forEach((p, i) => { dummy.position.copy(local(p.u, p.v)); dummy.updateMatrix(); piers.setMatrixAt(i, dummy.matrix); });
+    frame.add(piers);
+  }
+  for (const p of at) colliders.push({ ...kingdom.at(p.u, p.v), radius: 0.75 });
 
   // --- Flags: Diamond gold at the gates, Triad violet at the sentry post (KayKit hexagon flags). ---
   const flagFile = { gold: 'flag_yellow', triad: 'flag_red' };
   for (const kind of ['gold', 'triad']) {
     const list = layout.flags.filter(f => f.kind === kind);
     loadModel(encodeURI(`${HEX_PROPS}${flagFile[kind]}.gltf`), 4).then(({ object }) => {
+      matteModel(object, 0x8fae9c);
       if (kind === 'triad') object.traverse(c => { if (c.isMesh) { c.material = c.material.clone(); c.material.color.lerp(VIOLET, 0.7); } });
       for (const f of list) { const copy = object.clone(true); copy.position.copy(local(f.u, f.v)); copy.rotation.y = FACE['-v']; frame.add(copy); }
     }).catch(error => console.warn(`Siege Yard: ${flagFile[kind]} unavailable.`, error));

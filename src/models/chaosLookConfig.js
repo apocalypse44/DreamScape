@@ -26,7 +26,7 @@ export const CONFIG = {
     flash: [1.1, 0.12, 0.05],     // lightning added to the sky, linear RGB: red
     light: 0xff2a12,     // the one key light (sun by day, moon by night), turned red
     lightIntensity: 1.1,
-    hemiSky: 0x4a0808, hemiGround: 0x140404, hemiIntensity: 0.4, // low ambient: shadows stay dark but keep detail
+    hemiSky: 0x6a1010, hemiGround: 0x2a0808, hemiIntensity: 0.75, // low ambient: shadows stay dark but keep detail
     exposure: 0.9,
   },
 };

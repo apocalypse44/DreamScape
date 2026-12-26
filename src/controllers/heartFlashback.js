@@ -8,7 +8,7 @@
 // (tidewell.setMemory) and today's villagers are hidden.
 import { poseActor, createTriad, createSmoke, createBeam } from './flashback.js';
 import { heartPastStage, heartPastCast, HEART_PAST_TRIAD, SIPHON_UP } from '../models/heartStory.js';
-import { createWaterSurface } from '../rendering/waterfall.js';
+import { fallWater, lakeWater } from '../rendering/skyWater.js';
 import { createWaterSpirit } from '../rendering/waterSpirit.js';
 
 // heart: the reef renderer ({ setPast }); tidewell: the town renderer ({ setMemory }); groundAt(x, z): the
@@ -21,7 +21,7 @@ export function createHeartPastFlashback({ scene, layout, npcs, look, state, gro
   const towardTown = Math.atan2(layout.gate.x - layout.reef.x, layout.gate.z - layout.reef.z);
 
   // The three springs on the reef's ground: a column of water and a pool, drained by the siphon.
-  const fall = createWaterSurface('fall'), pool = createWaterSurface('lake');
+  const fall = fallWater(6, 0x9fe4ee, { round: true }), pool = lakeWater(0, 0, 1e4);
   const springs = layout.checkpoints.map(c => {
     const column = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.3, 6, 14, 1, true), fall);
     const basin = new THREE.Mesh(new THREE.CircleGeometry(3.2, 28), pool); basin.rotation.x = -Math.PI / 2;

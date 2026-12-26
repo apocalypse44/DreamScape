@@ -21,8 +21,8 @@ export function sampleDaylight(hour, permanentNight = false) {
   return {
     sun, daylight, twilight,
     sunIntensity: (1 - night) * 2.1 * smooth(-0.02, 0.3, elevation),
-    moonIntensity: (0.22 * (1 - night) + 0.07 * night) * smooth(0, 0.3, -elevation),
-    ambientIntensity: (0.24 + naturalDaylight * 1.05) * (1 - night) + 0.3 * night,
+    moonIntensity: (0.45 * (1 - night) + 0.2 * night) * smooth(0, 0.3, -elevation),
+    ambientIntensity: (0.42 + naturalDaylight * 0.87) * (1 - night) + 0.42 * night,
     stars: (1 - naturalDaylight) * (1 - naturalTwilight * 0.7) * (1 - night) + 0.12 * night,
   };
 }

@@ -1,6 +1,7 @@
 // Final atmosphere pass. Time owns celestial lighting; chaos changes the air.
 import { CONFIG } from '../models/chaosLookConfig.js';
 import { sampleLook } from '../models/look.js';
+import { waterMood } from './skyWater.js';
 import { sampleDaylight } from '../models/daylight.js';
 import { spadeClimateAt, diamondClimateAt, heartClimateAt } from '../models/climate.js';
 import { createSky } from './sky.js';
@@ -44,6 +45,7 @@ export function createAtmosphereEffects({ renderer, scene, sun, hemi, chunks, ma
   const towerZenith = new THREE.Color(0x0f50c0).convertSRGBToLinear(), towerHorizon = new THREE.Color(0x9bd3f2).convertSRGBToLinear();
   const towerFog = new THREE.Color(0x9ccbe6).convertSRGBToLinear();
   const E = CONFIG.evil;
+  const whiteWater = new THREE.Color(1, 1, 1), evilWater = new THREE.Color(0.55, 0.1, 0.09);
   const evilZenith = new THREE.Color(E.zenith).convertSRGBToLinear(), evilHorizon = new THREE.Color(E.horizon).convertSRGBToLinear();
   const evilFog = new THREE.Color(E.fog), evilLight = new THREE.Color(E.light);
   const evilHemiSky = new THREE.Color(E.hemiSky), evilHemiGround = new THREE.Color(E.hemiGround);
@@ -125,10 +127,11 @@ export function createAtmosphereEffects({ renderer, scene, sun, hemi, chunks, ma
       hemi.color.copy(skyNight).lerp(skyDay, day.daylight);
       hemi.groundColor.copy(groundNight).lerp(groundDay, day.daylight);
       hemi.intensity = day.ambientIntensity * (1 - storm * 0.4) + flash * 1.2;
-      hemi.intensity *= 1 + home * (0.35 - day.daylight * 0.8); // softer fill by day, readable at dusk and night
+      hemi.intensity *= 1 - home * day.daylight * 0.45; // softer fill on the tower lawn by day
       renderer.toneMappingExposure = 1.05 - storm * 0.13;
       // Evil mode: red-black sky and fog, one red key light from whichever body is up, almost no ambient.
       const evil = THREE.MathUtils.smoothstep(visual, E.start, E.full);
+      waterMood.value.setRGB(0.3, 0.4, 0.55).lerp(whiteWater, THREE.MathUtils.smoothstep(day.daylight, 0, 0.55)).lerp(evilWater, evil);
       if (evil > 0) {
         u.uZenith.value.lerp(evilZenith, evil);
         u.uHorizon.value.lerp(evilHorizon, evil);

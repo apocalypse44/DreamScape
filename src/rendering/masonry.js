@@ -10,7 +10,8 @@ export const PAINT = {
   // Heart: rose stone under red tiles. Diamond: sandstone, slate and scrap boards. Clover: mossy stone and cliff rock
   rose: srgb(0xb98579), roseTrim: srgb(0xdcb8a2), roseDark: srgb(0x7d4f4e), redTile: srgb(0xa3262f), cobble: srgb(0x9a6b62), roseWood: srgb(0x6b4a34),
   sand: srgb(0xb8935c), sandTrim: srgb(0xdfc48e), ash: srgb(0x5d6980), ashTrim: srgb(0x8b97ab), timber: srgb(0x75532f), brick: srgb(0x7a4a38),
-  sage: srgb(0x7c8c6c), sageTrim: srgb(0xa9b592), cliff: srgb(0x857a66), deck: srgb(0x6d5340),
+  marble: srgb(0xd2bf9b), marbleTrim: srgb(0xf0e2c0), marbleDark: srgb(0x9c8460), teal: srgb(0x1d6b78), copper: srgb(0xa8552b), stucco: srgb(0xd9c49a),
+  sage: srgb(0x7c8c6c), sageTrim: srgb(0xa9b592), emerald: srgb(0x2f7d46), cliff: srgb(0x857a66), deck: srgb(0x6d5340),
 };
 let shared = null;
 export const masonryMaterial = () => shared ||= new THREE.MeshLambertMaterial({ vertexColors: true });

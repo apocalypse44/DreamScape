@@ -1,6 +1,7 @@
 import { SKY, SKY_MAIN, SKY_SHRINE } from '../models/skyIsland.js';
 import { loadModel } from './models.js';
-import { stoneMaterial, MOSS } from './stonework.js';
+import { MOSS } from './stonework.js';
+import { paint } from './gems.js';
 
 export function createStarlightTexture() {
   const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
@@ -12,19 +13,13 @@ export function createStarlightTexture() {
 
 export function createSkyGardenDetails({root,world,onReady}) {
   const colliders=[],runes=[],orbitals=[];
-  const masonry=stoneMaterial(0x5f6b59,1,2); // weathered grey-green ruin stone with block joints (stonework.js)
+  const masonry=paint(0xa9b592); // laid again as weathered stone by skyIsland.js (repaint)
   const moss=MOSS();
-  const gold=new THREE.MeshStandardMaterial({color:0xb3aa73,roughness:.7});
   const runeMaterial=new THREE.MeshBasicMaterial({color:0x8aeacc,transparent:true,opacity:.55,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
   function add(g,m,x,y,z){const mesh=new THREE.Mesh(g,m);mesh.position.set(x,y,z);mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);return mesh;}
   function ring(x,y,z,radius,material=runeMaterial){const m=add(new THREE.RingGeometry(radius-.035,radius+.035,64),material,x,y,z);m.rotation.x=-Math.PI/2;return m;}
   function rune(x,y,z,size=.3){const m=add(new THREE.RingGeometry(size*.5,size,4),runeMaterial,x,y,z);m.rotation.x=-Math.PI/2;runes.push(m);return m;}
   // The summit side of the gateway (courtyard, glyphs, beds) is the Clover sanctum now: rendering/cloverSanctuary.js.
-  function pillar(x,z,height,y=64){
-    add(new THREE.BoxGeometry(.8,height,.9),masonry,x,y+height/2,z);
-    add(new THREE.BoxGeometry(1.1,.2,1.2),gold,x,y+height-.1,z);
-    colliders.push({x,z,radius:.65,minY:y,maxY:y+height});
-  }
   // Broken archways frame the eastern garden and the waterfall resting place: an arch of wedge stones on stepped piers,
   // two stones fallen out of the curve and lying at its foot, moss in the joints.
   function ruinArch(cx,cz,r,broken){
@@ -59,7 +54,7 @@ export function createSkyGardenDetails({root,world,onReady}) {
     m.rotation.set(.65+i*.9,.3,i*.7);orbitals.push(m);
   }
   for(let i=0;i<8;i++){const a=i*Math.PI/4;rune(SKY_SHRINE.x+Math.cos(a)*4.3,68.14,SKY_SHRINE.z+Math.sin(a)*4.3,.3);}
-  for(const [x,z] of [[-13,12],[10,11],[-17,8],[15,-9]]){
+  for(const [x,z] of [[-13,12],[10,11],[-21,9],[14,-9]]){
     const m=add(new THREE.CylinderGeometry(.25,.4,.55,6),masonry,SKY.x+x,64.275,SKY.z+z);
     rune(m.position.x,64.6,m.position.z,.24);
   }
@@ -68,7 +63,7 @@ export function createSkyGardenDetails({root,world,onReady}) {
   for(const side of [-1,1])add(new THREE.BoxGeometry(.35,.65,.8),masonry,SKY.x-11+side,64.325,SKY.z+8);
   const plants=[];
   for(const [cx,cz,floor,isSummit] of [
-    [SKY.x-10,SKY.z+13,64,false],[SKY.x+13,SKY.z+10,64,false],[SKY.x-17,SKY.z+5,64,false],[SKY.x+12,SKY.z-10,64,false]]){
+    [SKY.x-10,SKY.z+13,64,false],[SKY.x+13,SKY.z+10,64,false],[SKY.x-17,SKY.z-3,64,false],[SKY.x+12,SKY.z-10,64,false]]){
     for(let i=0;i<12;i++){
       const a=i*2.4,r=1+world.hash(i,cz)*1.8,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r;
       if(!isSummit&&!SKY_MAIN.contains(x,z))continue;
@@ -84,7 +79,7 @@ export function createSkyGardenDetails({root,world,onReady}) {
   moteGeometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
   const motes=new THREE.Points(moteGeometry,new THREE.PointsMaterial({color:0xc8f6c5,map:createStarlightTexture(),size:.16,transparent:true,opacity:.6,depthWrite:false}));
   motes.frustumCulled=false;root.add(motes);
-  return {colliders,moving:[...orbitals,...runes],update(time,awakened,charging){
+  return {colliders,masonry,moving:[...orbitals,...runes],update(time,awakened,charging){
     runeMaterial.opacity=.35+(awakened?.4:.1)+Math.sin(time*1.4)*.1+charging*.1;
     orbitals.forEach((m,i)=>{m.rotation.y=time*.18*(i?1:-1);m.material.opacity=awakened?.85:.4;});
     for(let i=0;i<90;i++){

@@ -54,6 +54,9 @@ export const MIRROR_POOLS = [[40, -52], [60, -52]]; // [along, side]: long pools
 export const STALLS = [[22, -16], [25, -16], [22, -21], [37, -22], [37, -27], [33, -32], [24, -32]];
 export const FLOWERS = [[14, 6], [26, 6.5], [38, 6], [50, 6.5], [62, 6], [18, -6.5], [30, -6], [48, -6], [64, -6.5],
   [46, -34], [54, -34], [46, -46], [54, -46], [38, -60], [62, -60], [70, 6], [70, -6]];
+// Blossom trees: along the avenue, round the palace, by the spring's plaza and the gates (trunks 0.45 m, solid).
+export const TREES = [[42, -18], [58.4, -18], [42, -32], [58.4, -32], [42, -46], [58.4, -46], [33, -62], [33, -74], [33, -88], [67, -62], [67, -74], [67, -88], [44, -98], [56, -98],
+  [86, 12], [86, -12], [74, 13], [74, -13], [9, 12], [9, -13], [42, 14], [54, 14], [88, 40], [88, -40], [88, -84], [42, 70], [54, 70], [-6, 9], [-6, -9], [8, 40], [8, -44], [8, -84]];
 // Walls: [a0, s0, a1, s1] runs. Gates: west (the road), north (the farms); the east side opens onto the reef.
 export const WALLS = [
   [4, -118, 4, -9], [4, 9, 4, 62],
@@ -170,6 +173,7 @@ export function heartTown(at, local) {
     flowers: FLOWERS.map(place),
     streets: STREETS.map(([a0, a1, s0, s1]) => ({ a0, a1, s0, s1 })),
     walls: WALLS.map(([a0, s0, a1, s1]) => ({ a0, s0, a1, s1 })),
+    trees: TREES.filter(([a, s]) => !buildings.some(b => Math.hypot(b.along - a, b.side - s) < b.radius + 1.6)).map(place),
     towers: TOWERS.map(place),
     windmills: WINDMILLS.map(place),
     fields,

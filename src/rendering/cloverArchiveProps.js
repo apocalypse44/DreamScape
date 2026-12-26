@@ -1,5 +1,5 @@
 // Model dressing for Clover's Living Road: the Rootkeeper Archive as a royal library (Fantasy Props
-// and Medieval Village kits) and clover, flowers and mushrooms on the root landings (Nature kit).
+// kit) and clover, flowers and mushrooms on the root landings (Nature kit).
 // All Quaternius CC0, one style. Purely visual: colliders for anything walkable stay in cloverCampaign.js.
 import { loadModel } from './models.js';
 import { ROOT_LANDINGS, ROOT_HEADINGS, ROOT_OBSTACLES } from '../models/cloverGrowth.js';
@@ -7,7 +7,6 @@ import { SKY_SECRET } from '../models/skyIsland.js';
 
 const KITS = {
   props: 'assets/Fantasy Props MegaKit[Standard]/Exports/glTF/',
-  village: 'assets/Medieval Village MegaKit[Standard]/glTF/',
   nature: 'assets/Stylized Nature MegaKit[Standard]/glTF/',
 };
 // Kit models face +z (south here; north is -z). Yaw that turns a model's front toward:
@@ -16,8 +15,7 @@ const SOUTH = 0, NORTH = Math.PI, EAST = Math.PI / 2, WEST = -Math.PI / 2;
 // [kit, model, x, y (feet), z, yaw, height in metres]
 // The hall's walls are at z -410 (south) and -431 (north), x -42 (west) and -26 (east); inner faces 0.3 m in.
 const ARCHIVE = [
-  ['props', 'Bookcase_2', -40.8, 12, -410.6, NORTH, 2.6], ['props', 'Bookcase_2', -39.3, 12, -410.6, NORTH, 2.6],
-  ['props', 'Bookcase_2', -37.8, 12, -410.6, NORTH, 2.6], ['props', 'Shelf_Arch', -41.5, 12, -413, EAST, 1.7],
+  ['props', 'Shelf_Arch', -41.5, 12, -413, EAST, 1.7],
   ['props', 'BookStand', -37.6, 12, -412.6, WEST + .4, 1.45], ['props', 'Book_Stack_1', -36.3, 12, -411, NORTH, .3],
   ['props', 'Book_Stack_2', -41.4, 12, -416.2, EAST, .32], ['props', 'Scroll_2', -41.3, 12.05, -417.1, EAST, .08],
   ['props', 'Chandelier', -34, 16.6, -420.5, SOUTH, 1.8],
@@ -28,10 +26,6 @@ const ARCHIVE = [
   ['nature', 'Bush_Common_Flowers', -34, 12.61, -412, SOUTH, 1.1], ['nature', 'Flower_4_Group', -33.4, 12.61, -428, SOUTH, 1],
   ['nature', 'Clover_2', -35.6, 12.61, -411.3, SOUTH, .5], ['nature', 'Clover_2', -32.6, 12.61, -413, EAST, .5],
   ['nature', 'Clover_1', -35.4, 12.61, -429, NORTH, .5], ['nature', 'Clover_2', -34.8, 12.61, -426.6, WEST, .5],
-  // Vines climbing the outside faces of the four ivory corner columns and the south wall.
-  ['village', 'Prop_Vine5', -42, 12, -409.1, SOUTH, 4.2], ['village', 'Prop_Vine5', -26, 12, -409.1, SOUTH, 3.6],
-  ['village', 'Prop_Vine5', -42, 12, -431.9, NORTH, 3.8], ['village', 'Prop_Vine5', -26, 12, -431.9, NORTH, 4.4],
-  ['village', 'Prop_Vine2', -40.6, 15.4, -409.6, SOUTH, 2.6],
 ];
 // Each outer landing is a small Clover growth shrine with an ivory pillar on every diagonal, clear of
 // the roads (they leave through edge midpoints), the guide marks and the guide boards.
@@ -103,19 +97,6 @@ function place(root, placements) {
   }).catch(error => console.warn(`Clover archive: ${url} unavailable.`, error))));
 }
 
-// An emerald tiled roof: the kit's round-tile roof, recoloured and stretched over the 16 x 21 m hall.
-function roof(root) {
-  return loadModel(encodeURI(`${KITS.village}Roof_RoundTiles_8x12.gltf`), 1).then(({ object, size }) => {
-    object.traverse(child => {
-      if (!child.isMesh) return;
-      child.material = child.material.clone();
-      child.material.map = null; child.material.color.set(0x3f9a5a); // terracotta tint would mix to brown
-    });
-    object.scale.set(17.4 / size.x, 4.2, 23.4 / size.z); object.position.set(-34, 18.5, -420.5);
-    root.add(object);
-  }).catch(error => console.warn('Clover archive roof unavailable.', error));
-}
-
 export function dressLivingRoad({ root, world, onReady }) {
-  Promise.all([place(root, [...ARCHIVE, ...floraPlacements(world.hash)]), roof(root)]).then(() => onReady?.(root));
+  place(root, [...ARCHIVE, ...floraPlacements(world.hash)]).then(() => onReady?.(root));
 }

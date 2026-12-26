@@ -7,7 +7,8 @@ import { cloverShapes } from './kingdomGates.js';
 
 const DECK_TOP = 12, RAIL_HEIGHT = .85;
 const up = new THREE.Vector3(0, 1, 0), along = new THREE.Vector3(), dummy = new THREE.Object3D();
-const shades = [0x2f6a2c, 0x3b7d33, 0x2a5a27, 0x467f36].map(c => new THREE.Color(c));
+const linear = hex => new THREE.Color(hex).convertSRGBToLinear();
+const shades = [0x3f8237, 0x4d963f, 0x376f30, 0x5a9a44].map(linear);
 
 // Four instanced layers sharing one write cursor each. Colours are set for every slot up front: an
 // InstancedMesh compiled before its first setColorAt ignores instance colours (leaves rendered white).
@@ -20,10 +21,10 @@ function vineSet(root, { pieces, thorns, roses, leaves }) {
   };
   const leafGeometry = new THREE.ShapeGeometry(cloverShapes(1)); leafGeometry.rotateX(-Math.PI / 2);
   const layers = {
-    piece: make(new THREE.CylinderGeometry(1, 1, 1, 6), new THREE.MeshStandardMaterial({ roughness: .8 }), pieces, shades[0]),
-    thorn: make(new THREE.ConeGeometry(1, 1, 4), new THREE.MeshStandardMaterial({ color: 0x1f3a19, roughness: .9 }), thorns, new THREE.Color(0xffffff)),
-    rose: make(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .5, emissive: 0x0b1a4a }), roses, new THREE.Color(0x3d64d8)),
-    leaf: make(leafGeometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), leaves, new THREE.Color(0x67c95a)),
+    piece: make(new THREE.CylinderGeometry(1, 1, 1, 6), new THREE.MeshLambertMaterial(), pieces, shades[0]),
+    thorn: make(new THREE.ConeGeometry(1, 1, 4), new THREE.MeshLambertMaterial({ color: linear(0x355c2b) }), thorns, new THREE.Color(0xffffff)),
+    rose: make(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ emissive: linear(0x16307a), flatShading: true }), roses, linear(0x4a72e8)),
+    leaf: make(leafGeometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), leaves, linear(0x67c95a)),
   };
   const used = { piece: 0, thorn: 0, rose: 0, leaf: 0 };
   const write = (layer, colour) => {
@@ -65,7 +66,7 @@ function vineSet(root, { pieces, thorns, roses, leaves }) {
     layers,
   };
 }
-const leafGreen = new THREE.Color(0x67c95a), leafGold = new THREE.Color(0xe8d26a);
+const leafGreen = linear(0x67c95a), leafGold = linear(0xf0cc62);
 const WITHERED = new THREE.Color(0x2e2636);
 
 // One visible road run: a deck of braided vines just under the walking top, twisting handrails that

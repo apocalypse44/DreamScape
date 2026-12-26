@@ -1,3 +1,4 @@
+import { waterMood } from './skyWater.js';
 import { WATERFALL, WATERFALL_CLIMB, WATERFALL_CHECKPOINT, createWaterfallCourseRecovery, waterfallArea } from '../models/waterfall.js';
 import { createSoftDot } from './fx.js';
 import { loadModel } from './models.js';
@@ -34,6 +35,7 @@ const vertex = /* glsl */`
 const flowFragment = /* glsl */`
   uniform float uTime;
   varying vec2 vUv;
+  uniform vec3 uMood;
   #include <fog_pars_fragment>
   ${noise}
   void main() {
@@ -50,6 +52,7 @@ const flowFragment = /* glsl */`
     float edge = 1.0 - smoothstep(width - 0.04, width, abs(vUv.x - 0.5));
     float holes = smoothstep(0.15, 0.38, ribbons + baseFoam * 0.25);
     gl_FragColor = vec4(color, edge * holes * (0.55 + aeration * 0.4));
+    gl_FragColor.rgb *= uMood;
     #include <tonemapping_fragment>
     #include <encodings_fragment>
     #include <fog_fragment>
@@ -59,6 +62,7 @@ const poolFragment = /* glsl */`
   uniform float uTime;
   varying vec2 vUv;
   varying vec3 vWorld;
+  uniform vec3 uMood;
   #include <fog_pars_fragment>
   ${noise}
   float wave(vec2 p) {
@@ -89,6 +93,7 @@ const poolFragment = /* glsl */`
     foam += smoothstep(0.82, 0.98, r) * smoothstep(0.55, 0.78, churn) * 0.35;
     color = mix(color, vec3(0.85, 0.92, 0.88), clamp(foam, 0.0, 1.0));
     gl_FragColor = vec4(color, (1.0 - smoothstep(0.93, 1.0, r)) * 0.95);
+    gl_FragColor.rgb *= uMood;
     #include <tonemapping_fragment>
     #include <encodings_fragment>
     #include <fog_fragment>
@@ -97,6 +102,7 @@ const poolFragment = /* glsl */`
 const foamFragment = /* glsl */`
   uniform float uTime;
   varying vec2 vUv;
+  uniform vec3 uMood;
   #include <fog_pars_fragment>
   ${noise}
   void main() {
@@ -104,6 +110,7 @@ const foamFragment = /* glsl */`
     float n = fbm(p * 8.0 + vec2(uTime * 0.8, -uTime * 0.65));
     float edge = 1.0 - smoothstep(0.45, 1.0, length(p));
     gl_FragColor = vec4(vec3(0.88, 0.95, 0.93), edge * smoothstep(0.3, 0.72, n) * 0.85);
+    gl_FragColor.rgb *= uMood;
     #include <tonemapping_fragment>
     #include <encodings_fragment>
     #include <fog_fragment>
@@ -113,6 +120,7 @@ const foamFragment = /* glsl */`
 const lakeFragment = /* glsl */`
   uniform float uTime;
   varying vec3 vWorld;
+  uniform vec3 uMood;
   #include <fog_pars_fragment>
   ${noise}
   float wave(vec2 p) {
@@ -130,6 +138,7 @@ const lakeFragment = /* glsl */`
     color += pow(max(dot(reflect(-normalize(vec3(-0.4, 0.8, 0.3)), n), view), 0.0), 90.0) * vec3(1.2, 1.15, 0.95);
     color = mix(color, vec3(0.85, 0.93, 0.9), smoothstep(0.7, 0.85, fbm(p * 0.7 + uTime * 0.15)) * 0.25);
     gl_FragColor = vec4(color, 0.94);
+    gl_FragColor.rgb *= uMood;
     #include <tonemapping_fragment>
     #include <encodings_fragment>
     #include <fog_fragment>
@@ -152,10 +161,12 @@ export function createWaterSurface(kind) {
   return waterMaterial(kind === 'fall' ? flowFragment : poolFragment, kind === 'fall');
 }
 function waterMaterial(fragmentShader, curtain = false) {
-  return new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader,
+  const material = new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog,
       { uTime: { value: 0 }, uCurtain: { value: curtain ? 1 : 0 } }]),
     transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true });
+  material.uniforms.uMood = waterMood; // shared, not a copy
+  return material;
 }
 
 export function createWaterfall({ scene, world, onReady }) {

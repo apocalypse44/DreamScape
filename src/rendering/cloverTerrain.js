@@ -1,6 +1,8 @@
 import { CLOVER_ENTRANCE, CLOVER_PLATEAUS, CLOVER_RAMPS, CLOVER_JUMPS,
   CLOVER_SURFACES, CLOVER_VALLEY, CLOVER_ASCENT_JUMPS, createCloverRecovery, cloverArea } from '../models/cloverTerrain.js';
-import { PAINT } from './masonry.js';
+import { masonryMaterial, PAINT } from './masonry.js';
+import { hangingVines, terraceGate } from './cloverMasonry.js';
+import { flagstones } from './diamondMasonry.js';
 import { repaint, mergeStill } from './repaint.js';
 import { loadModel } from './models.js';
 import { createWaterSurface } from './waterfall.js';
@@ -46,7 +48,9 @@ export function cliffBlock(root, world, p, material, cap = false, layer = cap ? 
   const height = cap ? 0.45 : bodyTop - p.bottom;
   if (p.outline) {
     const shape = new THREE.Shape();
-    p.outline.forEach(([x, z], i) => i ? shape.lineTo(x, -z) : shape.moveTo(x, -z)); shape.closePath();
+    // The rock gets a point every 3 m along its straight edges, so long faces break into crags; its cap keeps the plain outline.
+    const edge = cap ? p.outline : p.outline.flatMap((a, i) => { const b = p.outline[(i + 1) % p.outline.length], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3); return Array.from({ length: n }, (_, k) => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); });
+    edge.forEach(([x, z], i) => i ? shape.lineTo(x, -z) : shape.moveTo(x, -z)); shape.closePath();
     const geo = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false, steps: cap ? 1 : 12 });
     geo.rotateX(Math.PI / 2);
     const positions = geo.attributes.position;
@@ -99,7 +103,7 @@ export function cliffBlock(root, world, p, material, cap = false, layer = cap ? 
 export function createCloverTerrain({ scene, world, onReady }) {
   const root = new THREE.Group(); root.name = 'Clover cliff terraces'; scene.add(root);
   const rock = new THREE.MeshStandardMaterial({ color: 0x4a4136, roughness: 1, flatShading: true });
-  const grass = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, map: cloverGroundTexture(world) });
+  const grass = new THREE.MeshLambertMaterial({ map: cloverGroundTexture(world) });
   const wood = new THREE.MeshStandardMaterial({ color: 0x382515, roughness: 1 });
   const colliders = [], recovery = createCloverRecovery();
   const dressing = createCloverDressing({ root, world, onReady });
@@ -161,7 +165,7 @@ export function createCloverTerrain({ scene, world, onReady }) {
       }
     }
   }
-  const paints = new Map([[rock, { rgb: PAINT.cliff, style: 'rock' }], [wood, { rgb: PAINT.deck, style: 'boards' }]]);
+  const paints = new Map([[rock, { rgb: PAINT.cliff, style: 'rock', moss: true }], [wood, { rgb: PAINT.deck, style: 'boards' }]]);
   // Existing trees give the grass-topped cliffs their Clover identity.
   loadModel(encodeURI('assets/Stylized Nature MegaKit[Standard]/glTF/Pine_1.gltf'), 5)
     .then(({ object }) => {
@@ -173,12 +177,18 @@ export function createCloverTerrain({ scene, world, onReady }) {
     }).catch(error => console.warn('Clover terrace trees unavailable.', error));
   const last = CLOVER_PLATEAUS[2];
   for (const x of [-3.5, 3.5]) {
-    const pillar = new THREE.Mesh(new THREE.BoxGeometry(1, 4, 1), rock);
-    pillar.position.set(x, last.top + 2, last.z - 3); pillar.castShadow = true; root.add(pillar);
     colliders.push({ x, z: last.z - 3, radius: 0.65 });
   }
-  const lintel = new THREE.Mesh(new THREE.BoxGeometry(8, 0.7, 1.2), rock);
-  lintel.position.set(0, last.top + 4, last.z - 3); root.add(lintel);
+  const lay = (geometry, material = masonryMaterial()) => { const mesh = new THREE.Mesh(geometry, material); mesh.receiveShadow = true; mesh.raycast = () => {}; root.add(mesh); return mesh; };
+  const gate = lay(terraceGate()); gate.position.set(0, last.top, last.z - 3); gate.castShadow = true;
+  lay(hangingVines([...CLOVER_PLATEAUS, ...CLOVER_JUMPS, ...CLOVER_VALLEY.filter(p => p.width > 11 && p.depth > 6), ...CLOVER_ASCENT_JUMPS]));
+  // Worn flagstones over the walking tops. Each must beat the depth offset of the grass caps it lies on (layers 1-3, then 10-13).
+  const path = (x, z0, z1, top, layer, width = 3.4) => ({ top, layer, run: { width, length: z0 - z1, at: (s, t) => [x + t, z0 - s] } });
+  const paths = [path(0, -361, -379.5, 6, 3), path(0, -394, -412.5, 9, 3), path(0, -427, -441, 12, 3), path(-18, -468, -478.5, 15, 13), path(-18, -491, -501.5, 18, 13), path(-18, -514, -524.5, 21, 13)];
+  for (const layer of [3, 13]) for (const { top, run } of paths.filter(p => p.layer === layer)) {
+    const over = masonryMaterial().clone(); over.polygonOffset = true; over.polygonOffsetFactor = over.polygonOffsetUnits = -layer - 1;
+    lay(flagstones([{ ...run, rgb: PAINT.sageTrim, alt: PAINT.sage }], () => top, .03), over);
+  }
   repaint(root, paints);
   function label(text, x, y, z, width = 5, readableBothSides = false) {
     const material = signMaterial('clover', text, width, width / 4); if (!readableBothSides) material.side = THREE.DoubleSide;
@@ -222,6 +232,6 @@ export function createCloverTerrain({ scene, world, onReady }) {
     if (hint.textContent !== label) hint.textContent = label;
   }
   onReady?.(root);
-  return { root, lake, moving: () => sanctuary.moving, platforms: CLOVER_SURFACES, colliders, update, courseRecovery,
+  return { root, lake, moving: () => sanctuary.moving, platforms: CLOVER_SURFACES, colliders, update, courseRecovery, leaveCourse: () => recovery.reset(),
     reset() { recovery.reset(); sanctuary.reset(); messageTime = 0; } };
 }

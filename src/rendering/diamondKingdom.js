@@ -1,6 +1,6 @@
 // Diamond Kingdom skyline: the Prism Citadel on its mesa (Phases 1 and 5 of DIAMOND_KINGDOM_TERRAIN.md).
-// Kenney Castle Kit hexagon towers and curtain walls (procedural stand-ins until they load), a north
-// gatehouse, gold banners, a hexagonal keep and its crown of crystal spires; the drawbridge across the
+// Curtain walls, towers, gatehouse and keep in one code-built mesh (diamondMasonry.js), with a crown of crystal
+// spires; the drawbridge across the
 // causeway's break; and the inversion core's beam from the quarry to the tallest spire when the relay
 // runs. While the Triad holds the citadel its crystals glow violet; once the relay powers they clear
 // to ice-white. No new lights.
@@ -9,12 +9,12 @@ import { socketCenter, BOARD } from '../models/diamondCampaign.js';
 import { DEFAULT_RELAY, DIRS } from '../models/diamondWfc.js';
 import { loadModel } from './models.js';
 import { pennant } from './signs.js';
+import { gem, gemColor, gemMaterial, goldPaint, matteModel, paint } from './gems.js';
+import { prismCitadel, royalTower } from './diamondMasonry.js';
+import { createMason, masonryMaterial } from './masonry.js';
 
 const KENNEY = 'assets/kenney_castle-kit/Models/GLB format/';
-const SLATE_TINT = new THREE.Color(0xaab6cc);
-const STONE = 0x4a5568, ROOF = 0x2f3a4a, GOLD = 0xffd36b;
-const ICE = new THREE.Color(0xcfe9ff), ICE_GLOW = new THREE.Color(0x3a6f9a);
-const VIOLET = new THREE.Color(0xb48cff), VIOLET_GLOW = new THREE.Color(0x5a1f9a);
+const ICE = gemColor(0xbfe6ff), VIOLET = gemColor(0xa87bff);
 
 // kingdom: world.diamond. surfaceHeight(x, z): drawn ground. held(): whether the Triad still holds the citadel.
 export function buildDiamondKingdom({ scene, kingdom, surfaceHeight, held = () => true }) {
@@ -32,75 +32,33 @@ export function buildDiamondKingdom({ scene, kingdom, surfaceHeight, held = () =
   const toWorld = (lx, lz) => new THREE.Vector3(lx, 0, lz).applyAxisAngle(new THREE.Vector3(0, 1, 0), citadel.rotation.y).add(citadel.position);
   const block = (lx, lz, radius) => { const p = toWorld(lx, lz); colliders.push({ x: p.x, z: p.z, radius }); };
 
-  const stone = new THREE.MeshStandardMaterial({ color: STONE, roughness: 0.85, flatShading: true });
-  const roof = new THREE.MeshStandardMaterial({ color: ROOF, roughness: 0.7, flatShading: true });
-  const gold = new THREE.MeshStandardMaterial({ color: GOLD, emissive: 0x6a4a10, emissiveIntensity: 0.5, roughness: 0.35, metalness: 0.6 });
-  const crystal = new THREE.MeshStandardMaterial({ color: VIOLET.clone(), emissive: VIOLET_GLOW.clone(), emissiveIntensity: 0.9,
-    roughness: 0.12, metalness: 0.1, flatShading: true, transparent: true, opacity: 0.93 });
+  const gold = goldPaint(), crystal = gemMaterial(0xa87bff), lit = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
 
   // Mesa body: the terrain cliff only exists where chunks are loaded, so from far away this keeps the
   // citadel standing on rock. It sits just inside the terrain, which hides it up close.
   const body = new THREE.Mesh(new THREE.CylinderGeometry(CITADEL.r - 1, CITADEL.r + 2, CITADEL.h - 0.5, 9),
-    new THREE.MeshStandardMaterial({ color: 0xa98450, roughness: 0.95, flatShading: true }));
+    paint(0xa98450));
   body.position.y = -(CITADEL.h + 0.5) / 2;
   citadel.add(body);
 
-  // Procedural stand-ins: shown until the Kenney modules load (and kept if they never do).
-  const standIns = [], towers = [], walls = [];
-  const hexTower = (lx, lz, radius, height, roofHeight) => {
-    towers.push({ lx, lz, width: radius * 2 });
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 1.12, height, 6), stone);
-    tower.position.set(lx, height / 2, lz);
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.08, radius * 1.08, 0.5, 6), gold);
-    band.position.set(lx, height - 0.6, lz);
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(radius * 1.2, roofHeight, 6), roof);
-    cap.position.set(lx, height + roofHeight / 2, lz);
-    citadel.add(tower, band, cap); standIns.push(tower, band, cap);
-    block(lx, lz, radius * 1.12 + 0.2);
-  };
-
-  // Curtain walls on a 32 m square, gatehouse gap on the north (-z) side.
-  const H = 16, WALL = 7, GAP = 3.5;
-  const merlonGeo = new THREE.BoxGeometry(0.8, 0.8, 1.7);
-  const wall = (lx, lz, w, d) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, WALL, d), stone);
-    mesh.position.set(lx, WALL / 2, lz);
-    citadel.add(mesh); standIns.push(mesh);
-    const along = w > d, length = Math.max(w, d);
-    walls.push({ lx, lz, along, length });
-    for (let s = -length / 2 + 1; s <= length / 2 - 1; s += 1.8) block(along ? lx + s : lx, along ? lz : lz + s, 1.05);
-    for (let s = -length / 2 + 0.8; s < length / 2; s += 1.6) {     // crenellations
-      const merlon = new THREE.Mesh(merlonGeo, stone);
-      merlon.position.set(along ? lx + s : lx, WALL + 0.4, along ? lz : lz + s);
-      citadel.add(merlon); standIns.push(merlon);
-    }
-  };
+  // Curtain walls on a 32 m square with a gatehouse gap on the north (-z) side, four corner towers, the keep.
+  const H = 16, WALL = 7, GAP = 3.5, KEEP_R = 6.5, KEEP_H = 18, CORNER = { r: 3.2, h: 14, roof: 8 }, GATE = { r: 1.9, h: 10.5, roof: 5.5 };
+  const built = prismCitadel({ half: H, wall: WALL, gap: GAP, corner: CORNER, gate: GATE, keep: { r: KEEP_R, h: KEEP_H } });
+  citadel.add(new THREE.Mesh(built.solid, masonryMaterial()), new THREE.Mesh(built.light, lit));
+  const wall = (lx, lz, w, d) => { const along = w > d, length = Math.max(w, d); for (let s = -length / 2 + 1; s <= length / 2 - 1; s += 1.8) block(along ? lx + s : lx, along ? lz : lz + s, 1.05); };
   wall(0, H, 2 * H, 1.6);                                   // south
   wall(-H, 0, 1.6, 2 * H); wall(H, 0, 1.6, 2 * H);          // west, east
   const side = (H - GAP) / 2 + GAP;                         // north, either side of the gate
   wall(-side, -H, H - GAP, 1.6); wall(side, -H, H - GAP, 1.6);
-  for (const [x, z] of [[-H, -H], [H, -H], [-H, H], [H, H]]) hexTower(x, z, 3.2, 14, 5);
-  for (const s of [-1, 1]) hexTower(s * (GAP + 1.2), -H, 1.9, 10.5, 3.5);   // gatehouse
-  const lintel = new THREE.Mesh(new THREE.BoxGeometry(2 * GAP + 1, 1.4, 1.8), stone);
-  lintel.position.set(0, 8.2, -H);
-  const keystone = new THREE.Mesh(new THREE.OctahedronGeometry(0.9, 0), gold);
-  keystone.scale.set(0.8, 1.2, 0.4);
-  keystone.position.set(0, 8.2, -H - 1);
-  citadel.add(lintel, keystone);
-  // Diamond banners on the north wall, facing the causeway.
-  for (const x of [-11, -6.5, 6.5, 11]) { const cloth = pennant('diamond', 'DIAMOND', 1.9); cloth.position.set(x, 6.4, -H - .95); cloth.rotation.y = Math.PI; citadel.add(cloth); }
-
-  // The keep and its crystal crown: a tall central spire, six more leaning out from the rim.
-  const KEEP_R = 6.5, KEEP_H = 18;
-  const keep = new THREE.Mesh(new THREE.CylinderGeometry(KEEP_R, KEEP_R * 1.1, KEEP_H, 6), stone);
-  keep.position.y = KEEP_H / 2;
-  const keepBand = new THREE.Mesh(new THREE.CylinderGeometry(KEEP_R * 1.06, KEEP_R * 1.06, 0.7, 6), gold);
-  keepBand.position.y = KEEP_H - 0.5;
-  const door = new THREE.Mesh(new THREE.BoxGeometry(3, 5, 0.4), roof);            // sealed: "The Citadel is held"
-  door.position.set(0, 2.5, -KEEP_R * 0.94);
-  citadel.add(keep, keepBand, door);
+  const CORNERS = [[-H, -H], [H, -H], [-H, H], [H, H]];
+  for (const [x, z] of CORNERS) block(x, z, CORNER.r * 1.12 + 0.2);
+  for (const s of [-1, 1]) block(s * (GAP + 1.2), -H, GATE.r * 1.12 + 0.2);
   block(0, 0, KEEP_R * 1.1 + 0.2);
-  const spireGeo = new THREE.CylinderGeometry(0, 1, 1, 6);
+  // Diamond banners on the north wall, facing the causeway.
+  for (const x of [-11, -6.5, 6.5, 11]) { const cloth = pennant('diamond', 'DIAMOND', 1.9); cloth.position.set(x, 6.4, -H - 1.1); cloth.rotation.y = Math.PI; citadel.add(cloth); }
+
+  // The keep's crystal crown: a tall central spire, six more leaning out from the rim.
+  const spireGeo = gem(new THREE.CylinderGeometry(0, 1, 1, 6));
   const spire = (x, z, radius, height, leanX, leanZ, base = KEEP_H - 1) => {
     const mesh = new THREE.Mesh(spireGeo, crystal);
     mesh.scale.set(radius, height, radius);
@@ -116,44 +74,12 @@ export function buildDiamondKingdom({ scene, kingdom, surfaceHeight, held = () =
     spire(Math.sin(a) * 3.8, Math.cos(a) * 3.8, 1.5, 14 + (k % 3) * 4, Math.sin(a) * 0.28, Math.cos(a) * 0.28);
   }
   // Corner towers carry smaller crystal finials; the tallest spire carries the spinning diamond.
-  const cornerFinials = [[-H, -H], [H, -H], [-H, H], [H, H]].map(([x, z]) => spire(x, z, 0.8, 4, 0, 0, 14 + 4.2));
+  for (const [x, z] of CORNERS) spire(x, z, .55, 3, 0, 0, CORNER.h + CORNER.roof - .1);
   const finial = new THREE.Mesh(new THREE.OctahedronGeometry(1.4, 0), gold);
   finial.scale.y = 1.6;
   finial.position.y = KEEP_H + 30 + 1.5;
   citadel.add(finial);
   for (const m of citadel.children) if (m !== body) m.castShadow = true;
-
-  // --- Kenney Castle Kit: hexagon towers (base, mid, top, roof) and curtain-wall modules replace the
-  // stand-ins once all of them have loaded. The hexagon pieces share a footprint, so each is scaled
-  // to its tower's width and stacked; everything is slate-tinted to match the kingdom.
-  const kit = name => loadModel(encodeURI(`${KENNEY}${name}.glb`), 1).then(m => {
-    m.object.traverse(c => { if (c.isMesh) { c.material = c.material.clone(); c.material.color.multiply(SLATE_TINT); } });
-    return m;
-  });
-  Promise.all(['tower-hexagon-base', 'tower-hexagon-mid', 'tower-hexagon-top', 'tower-hexagon-roof', 'wall'].map(kit))
-    .then(([base, mid, top, roofKit, wallKit]) => {
-      for (const t of towers) {
-        let y = 0;
-        for (const m of [base, ...(t.width > 5 ? [mid] : []), top, roofKit]) {
-          const copy = m.object.clone(true), f = t.width / m.size.x;
-          copy.scale.multiplyScalar(f); copy.position.set(t.lx, y, t.lz); citadel.add(copy);
-          y += m.size.y * f;
-        }
-        t.top = y;
-      }
-      cornerFinials.forEach((f, i) => { f.position.y = towers[i].top + 1.2; });
-      for (const w of walls) {
-        const n = Math.max(1, Math.round(w.length / 5.3)), width = w.length / n, height = width * wallKit.size.y / wallKit.size.x;
-        for (let k = 0; k < n; k++) {
-          const copy = wallKit.object.clone(true), s = -w.length / 2 + width * (k + 0.5);
-          copy.scale.set(width / wallKit.size.x, height / wallKit.size.y, 1.7 / wallKit.size.z);
-          copy.position.set(w.along ? w.lx + s : w.lx, 0, w.along ? w.lz : w.lz + s);
-          copy.rotation.y = w.along ? 0 : Math.PI / 2;
-          citadel.add(copy);
-        }
-      }
-      for (const m of standIns) m.visible = false;
-    }).catch(error => console.warn('Prism Citadel: Kenney castle modules unavailable, keeping the blockout.', error));
 
   // --- The drawbridge across the causeway's break: plank deck, rail posts, two bridge towers, chains. ---
   const ga = kingdom.at(0, 0), gb = kingdom.at(1, 0), yaw = Math.atan2(gb.x - ga.x, gb.z - ga.z);
@@ -163,14 +89,14 @@ export function buildDiamondKingdom({ scene, kingdom, surfaceHeight, held = () =
   const deck = new THREE.Group();
   deck.rotation.order = 'YXZ'; deck.rotation.set(-slope, yaw, 0);       // tilt with the causeway, then face along it
   deck.position.set(mid.x, deckY(CAUSEWAY_BREAK.u) - 0.35, mid.z); root.add(deck);
-  const planks = new THREE.Mesh(new THREE.BoxGeometry(2 * BRIDGE.half, 0.35, 2 * reach), new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.95 }));
+  const planks = new THREE.Mesh(new THREE.BoxGeometry(2 * BRIDGE.half, 0.35, 2 * reach), paint(0x75532f));
   planks.position.y = 0.175; planks.receiveShadow = true; deck.add(planks);
   loadModel(encodeURI(`${KENNEY}bridge-draw.glb`), 1).then(({ object, size }) => {
-    object.scale.set(2 * reach / size.x, 0.35 / size.y, 2 * BRIDGE.half / size.z); object.rotation.y = Math.PI / 2;
+    matteModel(object, 0x8fae9c); object.scale.set(2 * reach / size.x, 0.35 / size.y, 2 * BRIDGE.half / size.z); object.rotation.y = Math.PI / 2;
     deck.add(object); planks.visible = false;
   }).catch(error => console.warn('Drawbridge model unavailable, keeping the planks.', error));
-  const ironMat = new THREE.MeshStandardMaterial({ color: 0x3b3f46, roughness: 0.5, metalness: 0.7 });
-  const brassMat = new THREE.MeshStandardMaterial({ color: 0xb08d57, roughness: 0.35, metalness: 0.8 });
+  const ironMat = paint(0x3b3f46);
+  const brassMat = paint(0xb08d57);
   const railPosts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.08, 1.1, 6), brassMat, kingdom.bridge.rails.length);
   const dummy = new THREE.Object3D();
   kingdom.bridge.rails.forEach((r, i) => {
@@ -180,12 +106,9 @@ export function buildDiamondKingdom({ scene, kingdom, surfaceHeight, held = () =
   const nearTop = deckY(CAUSEWAY_BREAK.u - reach);
   for (const s of [-1, 1]) {
     const foot = kingdom.at(CAUSEWAY_BREAK.u - reach - 0.6, s * 4.6), fy = surfaceHeight(foot.x, foot.z);
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, nearTop + 5 - fy, 6), stone);
-    post.position.set(foot.x, (fy + nearTop + 5) / 2, foot.z);
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(1.25, 2, 6), roof); cap.position.set(foot.x, nearTop + 6, foot.z);
-    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.4, 0), gold); gem.scale.y = 1.5; gem.position.set(foot.x, nearTop + 7.4, foot.z);
-    post.castShadow = cap.castShadow = true;
-    root.add(post, cap, gem);
+    const m = createMason({ seed: 77 }), g = createMason({ seed: 77 }), top = nearTop + 5 - fy;
+    royalTower(m, g, 1, top, 3.4, { windows: [top - 2.6], detail: 1.3 });
+    for (const [geometry, material] of [[m.geometry(), masonryMaterial()], [g.geometry(), lit]]) { const mesh = new THREE.Mesh(geometry, material); mesh.position.set(foot.x, fy, foot.z); mesh.castShadow = material !== lit; root.add(mesh); }
     colliders.push({ x: foot.x, z: foot.z, radius: 1.2 });
     // A chain from the tower top to the deck's far corner.
     const far = kingdom.at(CAUSEWAY_BREAK.u + reach - 0.3, s * BRIDGE.half);
@@ -224,7 +147,6 @@ export function buildDiamondKingdom({ scene, kingdom, surfaceHeight, held = () =
     boltGeo.attributes.position.needsUpdate = true;
   }
 
-  const tint = new THREE.Color(), glow = new THREE.Color();
   let time = 0, clear = held() ? 0 : 1, firedAt = null, wasHeld = held();
   return {
     root, colliders, citadel,
@@ -234,13 +156,10 @@ export function buildDiamondKingdom({ scene, kingdom, surfaceHeight, held = () =
       time += dt;
       finial.rotation.y = time * 0.8;
       clear += ((held() ? 0 : 1) - clear) * Math.min(1, dt * 0.6);   // fades over a few seconds when freed
-      crystal.color.copy(tint.copy(VIOLET).lerp(ICE, clear));
-      crystal.emissive.copy(glow.copy(VIOLET_GLOW).lerp(ICE_GLOW, clear));
-      crystal.emissiveIntensity = 0.7 + (1 - clear) * (0.25 + chaos * 0.6) * (0.75 + 0.25 * Math.sin(time * 2.2));
       if (chaos > 0.5 && time > nextStrike) { strike(); struckAt = time; nextStrike = time + 1.2 + Math.random() * 4 / chaos; }
       const flash = Math.max(0, 1 - (time - struckAt) / 0.22);
       bolt.material.opacity = flash; bolt.visible = flash > 0;
-      crystal.emissiveIntensity += flash * 2;
+      crystal.color.copy(VIOLET).lerp(ICE, clear).multiplyScalar(1 + (1 - clear) * (.1 + chaos * .4) * (.75 + .25 * Math.sin(time * 2.2)) + flash * 1.5);
       // The beam fires when the Triad loses the citadel, burns bright, then settles to a faint thread.
       const isHeld = held();
       if (wasHeld && !isHeld) firedAt = time;

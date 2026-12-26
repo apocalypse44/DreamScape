@@ -2,6 +2,7 @@
 // Everything is procedural: one small canvas texture of ashlar courses gives flat primitives visible block joints, so
 // bright daylight no longer washes them into featureless white. No downloads.
 import { cloverShapes } from './kingdomGates.js';
+import { paint, goldPaint } from './gems.js';
 
 let ashlar = null;
 /** Ashlar courses: staggered blocks, darker mortar, a little tone per block. 256 px tile = 2 x 1 m of wall. */
@@ -37,24 +38,10 @@ export function stoneMaterial(color, w = 2, h = 1, extra = {}) {
   return new THREE.MeshLambertMaterial({ color, map, ...extra });
 }
 
-/** Overlapping emerald roof shingles, rows of scallops, for cone roofs. */
-export function shingleMaterial(color = 0x2f8f4e) {
-  const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#6f9a7c'; ctx.fillRect(0, 0, 128, 128);
-  for (let row = 0; row < 8; row++) for (let i = -1; i < 9; i++) {
-    const x = i * 16 + (row % 2) * 8, y = row * 16;
-    ctx.fillStyle = row % 3 ? '#b9d3bf' : '#a3c4ab'; ctx.beginPath(); ctx.arc(x + 8, y + 4, 8, 0, Math.PI); ctx.fill();
-    ctx.strokeStyle = 'rgba(30,60,40,.45)'; ctx.lineWidth = 1.5; ctx.stroke();
-  }
-  const map = new THREE.CanvasTexture(canvas); map.encoding = THREE.sRGBEncoding;
-  map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(6, 4);
-  return new THREE.MeshLambertMaterial({ color, map }); // Lambert, like the stone (see stoneMaterial)
-}
-
-export const GOLD = () => new THREE.MeshStandardMaterial({ color: 0xd8b25a, metalness: .6, roughness: .35, emissive: 0x3a2a08 });
-export const MOSS = () => new THREE.MeshStandardMaterial({ color: 0x2f6b3c, roughness: .8, emissive: 0x0f3a18, emissiveIntensity: .5 });
-export const LEAF = () => new THREE.MeshStandardMaterial({ color: 0x8fe36b, emissive: 0x4bd23a, emissiveIntensity: 1.2, roughness: .4 });
+// Matt paints with corrected colours: the shiny materials these replace bleached to white under the bright sky.
+export const GOLD = goldPaint;
+export const MOSS = () => paint(0x3f7a3a);
+export const LEAF = () => paint(0x4fbf58, { emissive: new THREE.Color(0x1d6b2a).convertSRGBToLinear() });
 
 /**
  * The sanctum gateway frame around a portal: octagonal pillars on plinths with moss bands, a half-ring arch with a

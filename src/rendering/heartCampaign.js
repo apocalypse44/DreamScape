@@ -1,6 +1,9 @@
-import { createHeartCampaign, HEART_QUAKE } from '../models/heartCampaign.js';
+import { createHeartCampaign, HEART_QUAKE, SPIKE } from '../models/heartCampaign.js';
 import { addShake } from './fx.js';
-import { createWaterSurface } from './waterfall.js';
+import { fallWater, lakeWater } from './skyWater.js';
+import { masonryMaterial } from './masonry.js';
+import { gem, gemMaterial, paint } from './gems.js';
+import { reefIsland, reefBridge } from './heartMasonry.js';
 import { createSoftDot } from './fx.js';
 import { createWaterSpirit } from './waterSpirit.js';
 import { createGrapple } from '../models/grapple.js';
@@ -28,80 +31,24 @@ export function buildHeartCampaign({ scene, world, keys, ready, notify, onSigil,
   const colliders = [];
   const platforms = [];
   const basic = color => new THREE.MeshBasicMaterial({ color, toneMapped: false });
-  const crystal = new THREE.MeshStandardMaterial({ color: 0xff5264, roughness: 0.26, metalness: 0.12, emissive: 0x740b22, emissiveIntensity: 1.1, flatShading: true });
-  const dormant = new THREE.MeshStandardMaterial({ color: 0x5b3941, roughness: 0.35, emissive: 0x260d18, emissiveIntensity: 0.4, flatShading: true });
-  const tide = new THREE.MeshStandardMaterial({ color: 0x75efff, roughness: 0.2, emissive: 0x1b8fa3, emissiveIntensity: 0.9, transparent: true, opacity: 0.82, flatShading: true });
-  const anchorGlow = new THREE.MeshStandardMaterial({ color: 0x7fe3ee, emissive: 0x2bb8c9, emissiveIntensity: 0.8, roughness: 0.3, flatShading: true });
-  const cap = new THREE.MeshStandardMaterial({ color: 0x9b4656, roughness: 0.85, flatShading: true });
-  const causewayStone = new THREE.MeshStandardMaterial({ color: 0x6a3440, roughness: 0.9, flatShading: true });
-  const rock = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1, flatShading: true, side: THREE.DoubleSide });
+  const crystal = gemMaterial(0xff4a62), dormant = gemMaterial(0x6b3a46), tide = gemMaterial(0x39c6d6);
+  const solid = masonryMaterial(), lit = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  const lay = (made, parent) => {
+    for (const [geometry, material] of [[made.solid, solid], [made.light, lit]]) if (geometry) {
+      const m = new THREE.Mesh(geometry, material); m.castShadow = m.receiveShadow = material === solid; parent.add(m);
+    }
+  };
   const pathMaterial = new THREE.LineBasicMaterial({ color: 0x85ffff, transparent: true, opacity: 0.92, depthWrite: false });
   const exploredMaterial = new THREE.PointsMaterial({ color: 0xffb0be, size: 0.42, transparent: true, opacity: 0.42, depthWrite: false, sizeAttenuation: true });
 
-  // Rose soil at the rim, darkening to near-black crimson at the spike's tip.
-  const BANDS = [0x8a4048, 0x74343e, 0x5e2a34, 0x4a222b, 0x381a22, 0x27121a];
   function mountain(island) {
     const group = new THREE.Group();
     group.name = `Heart island · ${island.id}`;
     root.add(group);
-    const { top, depth } = island;
-    const outline = island.outline.flatMap(([x, z], i) => {
-      const [nx, nz] = island.outline[(i + 1) % island.outline.length];
-      return [0, 1, 2].map(k => [x + (nx - x) * k / 3, z + (nz - z) * k / 3]);
-    });
-    // Wide shoulders under the rim, then a long narrowing spike.
-    const levels = [[0.003, 1], [0.08, 1.06], [0.22, 0.86], [0.42, 0.6], [0.66, 0.34], [0.86, 0.15]];
-    const rings = levels.map(([d, scale], r) => outline.map(([x, z], i) => {
-      const jitter = r === 0 ? 1 : 0.8 + world.hash(i + island.z, r * 31 + island.x) * 0.4;
-      const sag = r === 0 ? 0 : (world.hash(i * 7 + island.x, r + island.z) - 0.5) * depth * 0.1;
-      return [island.x + x * scale * jitter, top - d * depth + sag, island.z + z * scale * jitter];
-    }));
-    const vertices = [], colors = [], n = outline.length;
-    const push = (points, hex, shade) => {
-      const color = new THREE.Color(hex).multiplyScalar(shade);
-      for (const p of points) { vertices.push(...p); colors.push(color.r, color.g, color.b); }
-    };
-    for (let r = 0; r < rings.length - 1; r++) for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n, shade = 0.8 + world.hash(i, r + 1220 + island.z) * 0.35;
-      push([rings[r][i], rings[r][j], rings[r + 1][i], rings[r][j], rings[r + 1][j], rings[r + 1][i]], BANDS[r], shade);
-    }
-    const last = rings[rings.length - 1];
-    const tip = [island.x + (world.hash(island.x, island.z) - 0.5) * 2, top - depth, island.z + (world.hash(island.z, island.x) - 0.5) * 2];
-    for (let i = 0; i < n; i++) push([last[i], last[(i + 1) % n], tip], BANDS[5], 1);
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-    geometry.computeVertexNormals();
-    const cliff = new THREE.Mesh(geometry, rock);
-    cliff.castShadow = cliff.receiveShadow = true;
-    group.add(cliff);
-    const shape = new THREE.Shape();
-    island.outline.forEach(([x, z], i) => i ? shape.lineTo(x, -z) : shape.moveTo(x, -z));
-    shape.closePath();
-    const capGeometry = new THREE.ShapeGeometry(shape);
-    capGeometry.rotateX(-Math.PI / 2);
-    const lid = new THREE.Mesh(capGeometry, cap);
-    lid.position.set(island.x, top, island.z);
-    lid.receiveShadow = true;
-    group.add(lid);
-    // Red crystals hang from the spike like roots, and a few cluster on the rim.
-    const hanging = Math.round(island.radius * 0.8);
-    for (let k = 0; k < hanging; k++) {
-      const a = k / hanging * Math.PI * 2 + world.hash(k, island.index), r = island.radius * (0.25 + world.hash(island.index, k) * 0.35);
-      const size = 0.4 + world.hash(k, 7 + island.index) * 0.6;
-      const shard = new THREE.Mesh(new THREE.ConeGeometry(size, size * 5, 5), crystal);
-      shard.rotation.x = Math.PI;
-      shard.position.set(island.x + Math.cos(a) * r, top - depth * (0.35 + world.hash(k, island.index + 40) * 0.3), island.z + Math.sin(a) * r);
-      group.add(shard);
-    }
-    for (let k = 0; k < 3; k++) {
-      const [x, z] = island.outline[(k * 3 + island.index) % island.outline.length];
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.2 + k * 0.5, 5), crystal);
-      spike.position.set(island.x + x * 0.86, top + 1, island.z + z * 0.86);
-      spike.rotation.set((world.hash(k, island.index) - 0.5) * 0.5, k, (world.hash(island.index, k) - 0.5) * 0.5);
-      spike.castShadow = true;
-      group.add(spike);
-    }
+    const { top, depth } = island, body = new THREE.Group();
+    body.position.set(island.x, top, island.z); group.add(body);
+    const keep = layout.bridges.flatMap(b => [[b.start, b.from], [b.end, b.to]]).filter(([, id]) => id === island.id).map(([p]) => Math.atan2(p.x - island.x, p.z - island.z));
+    lay(reefIsland({ ...island, rings: SPIKE, hash: world.hash, keep, kind: island.id.startsWith('spring') ? 'spring' : island.id }), body);
     const platform = {
       name: `heart-${island.id}`, x: island.x, z: island.z, solid: false,
       get top() { return model.islandTop(island); },
@@ -133,12 +80,11 @@ export function buildHeartCampaign({ scene, world, keys, ready, notify, onSigil,
   const bridges = layout.bridges.map(bridge => {
     const { start: s, end: e } = bridge;
     const run = Math.hypot(e.x - s.x, e.z - s.z), rise = e.top - s.top;
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(bridge.width, 0.6, Math.hypot(run, rise)), bridge.gated ? tide : causewayStone);
-    deck.position.set((s.x + e.x) / 2, (s.top + e.top) / 2 - 0.3, (s.z + e.z) / 2);
+    const deck = new THREE.Group(); lay(reefBridge(Math.hypot(run, rise), bridge.width, bridge.gated), deck);
+    deck.position.set((s.x + e.x) / 2, (s.top + e.top) / 2, (s.z + e.z) / 2);
     deck.rotation.order = 'YXZ';
     deck.rotation.y = Math.atan2(e.x - s.x, e.z - s.z);
     deck.rotation.x = -Math.atan2(rise, run);
-    deck.castShadow = deck.receiveShadow = true;
     root.add(deck);
     const platform = {
       name: `heart-${bridge.id}`, x: bridge.x, z: bridge.z, width: bridge.width, solid: false,
@@ -170,12 +116,12 @@ export function buildHeartCampaign({ scene, world, keys, ready, notify, onSigil,
   // Each crystal bridge has a gate crystal at its middle while it is down, and a switch on an island.
   const passageMeshes = layout.passages.map(passage => {
     const bridge = layout.bridges.find(b => b.id === passage.bridge);
-    const gate = new THREE.Mesh(new THREE.OctahedronGeometry(1.8), crystal);
+    const gate = new THREE.Mesh(gem(new THREE.OctahedronGeometry(1.8)), crystal);
     gate.position.set(passage.x, (bridge.start.top + bridge.end.top) / 2 + 1.2, passage.z);
     root.add(gate);
     const switchGroup = new THREE.Group();
     onIsland(passage.switch, switchGroup, 0.6);
-    const switchMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(1.05), dormant);
+    const switchMesh = new THREE.Mesh(gem(new THREE.OctahedronGeometry(1.05)), dormant);
     switchMesh.castShadow = true;
     switchGroup.add(switchMesh);
     const halo = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.08, 6, 20), basic(0xff9aa9));
@@ -190,9 +136,10 @@ export function buildHeartCampaign({ scene, world, keys, ready, notify, onSigil,
   // Swings stop at the islands' rock instead of passing through it.
   const grapple = createGrapple({ anchors: hookAnchors,
     solid: (x, y0, y1, z) => model.awakened && layout.islandSolid(x, y0, y1, z, model.islandTop) });
+  const hookShape = gem(new THREE.OctahedronGeometry(0.6)), hookColor = tide.color.clone();
   const crystals = layout.swings.map(swing => {
     const anchor = { x: swing.x, y: swing.y, z: swing.z };
-    const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.6), anchorGlow.clone());
+    const shard = new THREE.Mesh(hookShape, tide.clone());
     shard.scale.y = 1.7;
     shard.position.set(swing.x, swing.y, swing.z);
     root.add(shard);
@@ -238,7 +185,7 @@ export function buildHeartCampaign({ scene, world, keys, ready, notify, onSigil,
   scene.add(quake);
   // Fissures are real ruptures, not lines: a dark gash with raised, broken lips, jagged width, sharp turns and
   // forks. Each tears open behind its moving tip (rows across: ground edge, lip, wall, wall, lip, ground edge).
-  const fissureMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true, side: THREE.DoubleSide,
+  const fissureMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const ROWS = [[-1.35, 0.02, 0x8a3328], [-0.85, 0.3, 0xa24a38], [-0.4, 0.05, 0x2a0d0c], [0.4, 0.05, 0x2a0d0c], [0.85, 0.3, 0xa24a38], [1.35, 0.02, 0x8a3328]];
   const DEEP = new THREE.Color(0x0b0304); // the gash's floor, between the walls
@@ -257,7 +204,7 @@ export function buildHeartCampaign({ scene, world, keys, ready, notify, onSigil,
     const n = path.length, positions = new Float32Array(n * 7 * 3), colors = new Float32Array(n * 7 * 3), index = [];
     const c = new THREE.Color();
     for (let i = 0; i < n; i++) {
-      ROWS.forEach(([, , hex], r) => { c.set(hex); colors.set([c.r, c.g, c.b], (i * 7 + r) * 3); });
+      ROWS.forEach(([, , hex], r) => { c.set(hex).convertSRGBToLinear(); colors.set([c.r, c.g, c.b], (i * 7 + r) * 3); });
       colors.set([DEEP.r, DEEP.g, DEEP.b], (i * 7 + 6) * 3); // the floor's centre vertex
       if (!i) continue;
       const a = (i - 1) * 7, b = i * 7;
@@ -320,7 +267,7 @@ export function buildHeartCampaign({ scene, world, keys, ready, notify, onSigil,
     quake.add(sprite);
     return sprite;
   });
-  const rubble = new THREE.MeshStandardMaterial({ color: 0x3a1c22, roughness: 1, flatShading: true });
+  const rubble = paint(0x5a2a30, { flatShading: true });
   const debris = islands.flatMap(({ island, group }) => Array.from({ length: 5 }, (_, k) => {
     const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + world.hash(k, island.index) * 0.5), rubble);
     const a = world.hash(island.index, k) * Math.PI * 2, r = island.radius * 0.3;
@@ -338,7 +285,7 @@ export function buildHeartCampaign({ scene, world, keys, ready, notify, onSigil,
     if (!fissures && t < HEART_QUAKE.burst) buildFissures();
     const grow = Math.max(0, Math.min(1, (t - HEART_QUAKE.fissures) / (HEART_QUAKE.burst - HEART_QUAKE.fissures)));
     for (const crack of fissures ?? []) {
-      crack.visible = t < HEART_QUAKE.burst + 1;
+      crack.visible = t < HEART_QUAKE.burst + 0.1; // the ground they lie on is gone after the burst
       const { delay } = crack.userData;
       if (crack.visible) openCrack(crack, Math.max(0, Math.min(1, (grow - delay) / (1 - delay))));
     }
@@ -375,7 +322,6 @@ export function buildHeartCampaign({ scene, world, keys, ready, notify, onSigil,
   water.name = 'Heart · waterfalls and lake';
   const waterRoot = water; // update() has its own `water` (the spirit)
   scene.add(water);
-  const fallMaterial = createWaterSurface('fall'), lakeMaterial = createWaterSurface('lake');
   const mistMaterial = new THREE.SpriteMaterial({ map: dustTexture, color: 0xd8fbff, transparent: true, depthWrite: false, opacity: 0.5 });
   // Each fall pours off the rim over the lowest ground around the island (into the crater, where the lake
   // fills), never onto the dry rim. The spire, at the centre, pours three ways.
@@ -393,9 +339,9 @@ export function buildHeartCampaign({ scene, world, keys, ready, notify, onSigil,
     source.falls = outward(island).map(dir => {
       const x = island.x + dir.x * island.radius * 1.15, z = island.z + dir.z * island.radius * 1.15;
       const top = island.top - 0.2, height = Math.max(4, top - world.terrainHeight(x, z));
-      const geometry = new THREE.PlaneGeometry(3.6, height, 1, 12);
+      const geometry = new THREE.PlaneGeometry(4.6, height, 6, 24);
       geometry.translate(0, -height / 2, 0); // hang from the top so it can grow downward
-      const curtain = new THREE.Mesh(geometry, fallMaterial);
+      const curtain = new THREE.Mesh(geometry, fallWater(height, 0x9fe4ee, { sway: true }));
       curtain.position.set(x, top, z);
       curtain.rotation.y = Math.atan2(dir.x, dir.z);
       curtain.scale.y = 0.001;
@@ -407,11 +353,12 @@ export function buildHeartCampaign({ scene, world, keys, ready, notify, onSigil,
         water.add(sprite);
         return sprite;
       });
-      return { curtain, mist, height };
+      return { curtain, mist, height, x, z };
     });
   }
   // The lake: one open-water ellipse over the crater; the rim's ground hides its edge.
   const lakeLevel = world.terrainHeight(layout.shore.x, layout.shore.z) - 3.5;
+  const lakeMaterial = lakeWater(layout.reef.x, layout.reef.z, 200, [0, 1, 2, 3].map(() => ({ x: 1e4, z: 1e4, color: 0x9fe4ee })));
   const lake = new THREE.Mesh(new THREE.CircleGeometry(1, 48), lakeMaterial);
   lake.rotation.x = -Math.PI / 2;
   const [axisX, axisZ] = [layout.at(1, 0).x - layout.at(0, 0).x, layout.at(1, 0).z - layout.at(0, 0).z];
@@ -427,7 +374,7 @@ export function buildHeartCampaign({ scene, world, keys, ready, notify, onSigil,
     contains: (x, z) => lakeFull && layout.craterDepth(x, z) > 0 && world.terrainHeight(x, z) < lakeLevel };
   platforms.push(lakeFloor);
   function updateWater(dt) {
-    fallMaterial.uniforms.uTime.value = lakeMaterial.uniforms.uTime.value = time;
+    lakeMaterial.uniforms.uTime.value = time;
     const restored = [model.checkpoints > 0, model.checkpoints > 1, model.checkpoints > 2, model.sigil];
     // On a test start or a reload into a finished state, everything is simply already there.
     const snap = !watered;
@@ -436,7 +383,9 @@ export function buildHeartCampaign({ scene, world, keys, ready, notify, onSigil,
       if (!restored[i] || !model.reefReady) return;
       if (!source.falls) { pour(source); source.started = snap ? -10 : time; }
       const grow = Math.min(1, (time - source.started) / 2.2);
+      lakeMaterial.uniforms.uFalls.value[i].set(source.falls[0].x, source.falls[0].z, grow, 1);
       for (const fall of source.falls) {
+        fall.curtain.material.uniforms.uTime.value = time;
         fall.curtain.scale.y = Math.max(0.001, grow * grow * (3 - 2 * grow));
         fall.mist.forEach((sprite, k) => {
           sprite.visible = grow >= 1;
@@ -455,7 +404,7 @@ export function buildHeartCampaign({ scene, world, keys, ready, notify, onSigil,
   }
   function drainWater() {
     for (const source of sources) {
-      for (const fall of source.falls ?? []) { water.remove(fall.curtain, ...fall.mist); fall.curtain.geometry.dispose(); }
+      for (const fall of source.falls ?? []) { water.remove(fall.curtain, ...fall.mist); fall.curtain.geometry.dispose(); fall.curtain.material.dispose(); }
       source.falls = null; source.started = -1;
     }
     lakeStarted = -1; lake.visible = false; watered = false; lakeFull = false; lakeFloor.solid = false;
@@ -466,9 +415,11 @@ export function buildHeartCampaign({ scene, world, keys, ready, notify, onSigil,
   const land = new THREE.Group();
   land.name = 'Heart · dry riverbeds';
   scene.add(land);
-  const bedMaterial = new THREE.MeshStandardMaterial({ color: 0xa88478, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const bedMaterial = paint(0xa07a6c, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const riverMaterial = lakeWater(layout.reef.x, layout.reef.z, 1e4); // what the beds carry once the current is back
+  Object.assign(riverMaterial, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const veinMaterial = new THREE.MeshBasicMaterial({ color: 0xff3a52, toneMapped: false, transparent: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-  const lilyMaterial = new THREE.MeshStandardMaterial({ color: 0x7a6b3c, roughness: 0.9, flatShading: true });
+  const lilyMaterial = paint(0x7a6b3c, { flatShading: true });
   const ribbons = [], lilies = [];
   function ribbon(points, width, material, lift) {
     const positions = new Float32Array(points.length * 6), index = [];
@@ -530,10 +481,10 @@ export function buildHeartCampaign({ scene, world, keys, ready, notify, onSigil,
     const restored = model.sigil;
     if (restored !== landRestored) {
       landRestored = restored;
-      bedMaterial.color.set(restored ? 0x2a8a9a : 0xa88478);
-      bedMaterial.roughness = restored ? 0.25 : 1;
-      lilyMaterial.color.set(restored ? 0x4f8a4a : 0x7a6b3c);
+      for (const { mesh } of ribbons) if (mesh.material !== veinMaterial) mesh.material = restored ? riverMaterial : bedMaterial;
+      lilyMaterial.color.set(restored ? 0x4f8a4a : 0x7a6b3c).convertSRGBToLinear();
     }
+    riverMaterial.uniforms.uTime.value = time;
     veinMaterial.visible = !restored; // the siphon is broken: its veins go dark
     veinMaterial.opacity = 0.45 + chaos * 0.5 + Math.sin(time * (2 + chaos * 6)) * 0.15; // they pulse harder in chaos
   }
@@ -577,6 +528,7 @@ export function buildHeartCampaign({ scene, world, keys, ready, notify, onSigil,
       if (explored) explored.visible = sight;
       pathMaterial.opacity += ((sight ? 0.95 : 0.35) - pathMaterial.opacity) * Math.min(1, dt * 8);
       for (const item of islands) {
+        item.group.visible = model.craterOpen; // still buried until the ground opens
         item.group.position.y = model.islandTop(item.island) - item.island.top;
         item.platform.solid = settled;
         const top = model.islandTop(item.island);
@@ -608,7 +560,8 @@ export function buildHeartCampaign({ scene, world, keys, ready, notify, onSigil,
         shard.rotation.y += dt * (lit ? 3 : 0.8);
         shard.position.y = anchor.y + (hooked ? 0 : Math.sin(time * 1.4 + anchor.x) * 0.25);
         const glow = hooked ? 2.2 : lit ? 1.4 + 0.4 * Math.sin(time * 12) : 0.6;
-        shard.material.emissiveIntensity += (glow - shard.material.emissiveIntensity) * Math.min(1, dt * 10);
+        anchor.glow = (anchor.glow ?? 0.6) + (glow - (anchor.glow ?? 0.6)) * Math.min(1, dt * 10);
+        shard.material.color.copy(hookColor).multiplyScalar(0.7 + anchor.glow * 0.6);
       }
       checkpoints.forEach((item, index) => {
         item.group.visible = model.stage !== 'meet';

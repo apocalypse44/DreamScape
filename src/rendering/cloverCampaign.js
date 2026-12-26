@@ -2,6 +2,10 @@ import { createCloverCampaign, CLOVER_STORY, ROOT_APPROACH, ARCHIVE_HALL, ARCHIV
 import { CLOVER_PLATEAUS } from '../models/cloverTerrain.js';
 import { ROOT_START, ROOT_LANDINGS, ROOT_OBSTACLES, ROOT_HEADINGS, ROOT_LIMITS, growRoots, rootConnects } from '../models/cloverGrowth.js';
 import { signMaterial, pennant } from './signs.js';
+import { masonryMaterial, PAINT } from './masonry.js';
+import { repaint } from './repaint.js';
+import { gem, gemMaterial } from './gems.js';
+import { ARCHIVE_SHELVES, growthShrines, hangingVines, rootkeeperArchive } from './cloverMasonry.js';
 import { cloverGroundTexture } from './cloverDressing.js';
 import { guideYaw, visibleRoadSegments } from './cloverRoadLayout.js';
 import { SKY, SKY_ARRIVAL, SKY_JUMPS, SUMMIT_DOOR } from '../models/skyIsland.js';
@@ -22,11 +26,11 @@ export function buildCloverCampaign({ scene, world, keys, ready, notify, onSigil
   const colliders = [];
   // Flat, readable story surfaces: environment captures must not wash out guide
   // colors. Distance fog still connects the chapter to the surrounding climate.
-  const mat = color => new THREE.MeshBasicMaterial({ color, toneMapped: false });
-  const stone = mat(0x545c43), bark = mat(0x51351e), gold = mat(0xe1cb6b), ivory = mat(0xe9e2cc);
-  const moss = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, map: cloverGroundTexture(world) });
-  const ink = new THREE.MeshBasicMaterial({ color: 0x48d7ed, toneMapped: false });
-  const dark = mat(0x263e2f), rootMaterial = mat(0x1f3d1c); // shadowed underlay beneath the braided vine deck
+  const mat = color => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).convertSRGBToLinear(), toneMapped: false });
+  const stone = mat(0x545c43), bark = mat(0x51351e), gold = mat(0xf0cc62);
+  const moss = new THREE.MeshLambertMaterial({ map: cloverGroundTexture(world) });
+  const ink = mat(0x35cdf0);
+  const dark = mat(0x263e2f), rootMaterial = mat(0x2f5a2a); // shadowed underlay beneath the braided vine deck
   const previewMaterial = new THREE.MeshBasicMaterial({ color: 0x8ddca8, transparent: true, opacity: .35, depthWrite: false });
   function grassUvs(geometry, x = 0, z = 0) {
     const pos = geometry.attributes.position, uv = geometry.attributes.uv;
@@ -61,8 +65,8 @@ export function buildCloverCampaign({ scene, world, keys, ready, notify, onSigil
       const height = y + halfHeight - floor;
       box(px, floor + height / 2, pz, .12, height, .12, bark, true);
     }
-    plaque(title, subtitle, x + nx * .085, y, z + nz * .085, width, yaw, false);
-    plaque(title, subtitle, x - nx * .085, y, z - nz * .085, width, yaw + Math.PI, false);
+    plaque(title, subtitle, x + nx * .12, y, z + nz * .12, width, yaw, false);
+    plaque(title, subtitle, x - nx * .12, y, z - nz * .12, width, yaw + Math.PI, false);
   }
   // The approach meets, rather than overlaps, the Archive and the third terrace.
   // Follow the terrace's authored polygon so its angled edge leaves no visible gap.
@@ -114,49 +118,19 @@ export function buildCloverCampaign({ scene, world, keys, ready, notify, onSigil
   const lakeMat = createWaterSurface('lake');
   const lake = new THREE.Mesh(new THREE.PlaneGeometry(82, 80), lakeMat);
   lake.rotation.x = -Math.PI / 2; lake.position.set(-84, -4, -437); scene.add(lake);
-  // A royal Clover library, enclosed like Spade's castle hall: ivory walls on the column lines with an
-  // emerald wainscot and gold rail, clover stained-glass windows, a tiled floor, a ceiling and one warm
-  // chandelier light. Bookcases, roof and furnishings are kit models (cloverArchiveProps.js).
-  for (const x of [-42, -26]) for (const z of [-410, -431]) {
-    box(x, 15, z, .7, 6, .7, ivory, true); box(x, 18, z, 1.2, .3, 1.2, gold); box(x, 12.15, z, 1.05, .3, 1.05, gold);
-  }
-  for (const z of [-410, -431]) { box(-34, 18.2, z, 17, .6, 1.2, ivory); box(-34, 17.87, z, 17, .08, 1.26, gold); }
-  box(-42, 18.2, -420.5, 1, .5, 22, ivory); box(-26, 18.2, -420.5, 1, .5, 22, ivory);
-  for (const x of [-42, -26]) box(x, 17.92, -420.5, 1.06, .08, 22, gold);
-  // Walls are lit (not flat story colours) so the hall has depth; they double as camera obstacles.
-  const wallMaterial = new THREE.MeshStandardMaterial({ color: 0xefe6cf, roughness: .85 });
-  const wainscot = new THREE.MeshStandardMaterial({ color: 0x2f7a4a, roughness: .7 });
-  for (const w of ARCHIVE_WALLS) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w.width, w.top - w.bottom, w.depth), wallMaterial);
-    mesh.position.set(w.x, (w.top + w.bottom) / 2, w.z); mesh.castShadow = mesh.receiveShadow = true; obstacles.add(mesh);
-    if (w.bottom > ARCHIVE_HALL.floor) continue; // lintels have no wainscot
-    const alongX = w.width > w.depth, grow = (a, b) => alongX ? [w.width, b, w.depth + a] : [w.width + a, b, w.depth];
-    const band = new THREE.Mesh(new THREE.BoxGeometry(...grow(.1, 1.2)), wainscot); band.position.set(w.x, 12.6, w.z); root.add(band);
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(...grow(.14, .08)), gold); rail.position.set(w.x, 13.24, w.z); root.add(rail);
-  }
-  // Glowing panes with a green four-leaf clover on each face: stained glass in the long walls.
-  const paneMaterial = mat(0xfff1c2), glassClover = new THREE.ShapeGeometry(cloverShapes(.9));
-  const cloverGlass = new THREE.MeshBasicMaterial({ color: 0x3fae5e, toneMapped: false, side: THREE.DoubleSide });
-  for (const z of [-410, -431]) for (const x of [-38, -34, -30]) {
-    box(x, 16.1, z, 1.5, 2.6, .66, paneMaterial); box(x, 16.1, z, 1.7, 2.8, .62, gold);
-    for (const side of [-1, 1]) {
-      const glyph = new THREE.Mesh(glassClover, cloverGlass); glyph.position.set(x, 16.2, z + side * .34); root.add(glyph);
-    }
-  }
-  // Tiled floor (cream and pale green, gold joints) just above the landing grass, below the guide marks.
-  const tiles = document.createElement('canvas'); tiles.width = tiles.height = 256;
-  const tg = tiles.getContext('2d');
-  for (let i = 0; i < 4; i++) { tg.fillStyle = i % 3 ? '#efe7d2' : '#d3e6c3'; tg.fillRect((i % 2) * 128, (i >> 1) * 128, 128, 128); }
-  tg.strokeStyle = '#c9a94e'; tg.lineWidth = 6; tg.strokeRect(0, 0, 256, 256);
-  tg.beginPath(); tg.moveTo(128, 0); tg.lineTo(128, 256); tg.moveTo(0, 128); tg.lineTo(256, 128); tg.stroke();
-  const tileTexture = new THREE.CanvasTexture(tiles); tileTexture.encoding = THREE.sRGBEncoding;
-  tileTexture.wrapS = tileTexture.wrapT = THREE.RepeatWrapping; tileTexture.repeat.set(16 / 3.2, 21 / 3.2);
-  const floorMaterial = new THREE.MeshStandardMaterial({ map: tileTexture, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 21), floorMaterial);
-  floor.rotation.x = -Math.PI / 2; floor.position.set(-34, ARCHIVE_HALL.floor + .01, -420.5); floor.receiveShadow = true; root.add(floor);
-  const ceiling = new THREE.Mesh(new THREE.BoxGeometry(16.6, .12, 21.6), wallMaterial);
-  ceiling.position.set(-34, ARCHIVE_HALL.top + .06, -420.5); obstacles.add(ceiling);
-  // One warm light at the chandelier, no shadow map; the hall reads bright at any hour.
+  // The Rootkeeper Archive: a mossy stone library under an emerald roof (cloverMasonry.js). The plain boxes below are
+  // never drawn: they only stop the camera, on the same planes as the model's walls.
+  const solid = masonryMaterial(), lit = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), unseen = new THREE.MeshBasicMaterial();
+  const lay = (geometry, material, x = 0, y = 0, z = 0) => { const mesh = new THREE.Mesh(geometry, material); mesh.position.set(x, y, z); mesh.castShadow = mesh.receiveShadow = material === solid; root.add(mesh); return mesh; };
+  const block = (geometry, x, y, z) => { const mesh = new THREE.Mesh(geometry, unseen); mesh.position.set(x, y, z); mesh.visible = false; obstacles.add(mesh); };
+  for (const w of ARCHIVE_WALLS) block(new THREE.BoxGeometry(w.width, w.top - w.bottom, w.depth), w.x, (w.top + w.bottom) / 2, w.z);
+  block(new THREE.BoxGeometry(16.6, .12, 21.6), -34, ARCHIVE_HALL.top + .06, -420.5);
+  const { floor: FLOOR, door: DOOR, top: CEILING } = ARCHIVE_HALL, HX = -34, HZ = -420.5;
+  const library = rootkeeperArchive({ w: 16, d: 21, h: CEILING - FLOOR, doorHeight: DOOR - FLOOR, east: [-10.2, -6.5], west: [-2, 3] });
+  const interior = new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); // its floor lies on the landing's turf
+  lay(library.outside.solid, solid, HX, FLOOR, HZ); lay(library.outside.light, lit, HX, FLOOR, HZ); lay(library.inside.solid, interior, HX, FLOOR, HZ); lay(library.inside.light, lit, HX, FLOOR, HZ);
+  for (const s of ARCHIVE_SHELVES) for (let z = -s.w / 2 + .3; z <= s.w / 2; z += .63) colliders.push({ x: HX + s.wall * 7.35, z: HZ + s.z + z, radius: .42, minY: FLOOR, maxY: FLOOR + 4 });
+  // One warm light at the chandelier for the people in the hall; the room's own lamplight is baked in.
   const hallLight = new THREE.PointLight(0xffe0a6, 1.3, 24, 1.6); hallLight.position.set(-34, 16.4, -420.5); root.add(hallLight);
   // Bookcases against the south wall face into the hall; Iven's reading stand beside them.
   for (const x of [-40.8, -39.3, -37.8]) colliders.push({ x, z: -410.6, radius: .55, minY: 12, maxY: 14.6 });
@@ -167,9 +141,9 @@ export function buildCloverCampaign({ scene, world, keys, ready, notify, onSigil
     const cloth = pennant('clover', 'CLOVER'); cloth.position.set(-25.45, 17.9, z); cloth.rotation.y = Math.PI / 2; root.add(cloth);
   }
   // Gold four-leaf emblems on both roof gables, facing out: north (-z) over the ravine, south toward the terraces.
-  const emblemGeometry = new THREE.ExtrudeGeometry(cloverShapes(1.4), { depth: .12, bevelEnabled: false });
-  for (const [z, yaw] of [[-432.35, Math.PI], [-408.65, 0]]) {
-    const emblem = new THREE.Group(); emblem.position.set(-34, 20.2, z); emblem.rotation.y = yaw;
+  const emblemGeometry = new THREE.ExtrudeGeometry(cloverShapes(1.25), { depth: .08, bevelEnabled: false });
+  for (const [z, yaw] of [[-431.55, Math.PI], [-409.45, 0]]) {
+    const emblem = new THREE.Group(); emblem.position.set(-34, FLOOR + CEILING - FLOOR + 1.92, z); emblem.rotation.y = yaw;
     emblem.add(new THREE.Mesh(emblemGeometry, gold), new THREE.Mesh(new THREE.TorusGeometry(.95, .07, 6, 32), gold));
     root.add(emblem);
   }
@@ -188,16 +162,13 @@ export function buildCloverCampaign({ scene, world, keys, ready, notify, onSigil
   // Inside the Archive the stones are round ivory planters with a gold rim (flowers are kit models),
   // so the root still "meets stone" without boulders in a library. Stones beyond a landing's edge
   // are sealed on the landing itself by briar thickets (below).
-  const STONE_TOP = ROOT_START.top + 1.5;
+  const planters = [], STONE_TOP = ROOT_START.top + 1.5;
   for (const p of ROOT_OBSTACLES) {
     const landing = ROOT_LANDINGS[p.junction];
     const onLanding = Math.abs(p.x - landing.x) < landing.width / 2 && Math.abs(p.z - landing.z) < landing.depth / 2;
     if (onLanding) {
-      const planter = new THREE.Mesh(new THREE.CylinderGeometry(p.radius, p.radius * .92, .6, 24), wallMaterial);
-      planter.position.set(p.x, ROOT_START.top + .3, p.z); planter.castShadow = planter.receiveShadow = true; obstacles.add(planter);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(p.radius, .07, 6, 32), gold);
-      rim.rotation.x = Math.PI / 2; rim.position.set(p.x, ROOT_START.top + .6, p.z); root.add(rim);
-      const soil = new THREE.Mesh(new THREE.CircleGeometry(p.radius - .08, 24), moss);
+      block(new THREE.CylinderGeometry(p.radius, p.radius, .6, 16), p.x, ROOT_START.top + .3, p.z); planters.push({ ...p, floor: ROOT_START.top });
+      const soil = new THREE.Mesh(new THREE.CircleGeometry(p.radius - .28, 24), moss);
       soil.rotation.x = -Math.PI / 2; soil.position.set(p.x, ROOT_START.top + .61, p.z); root.add(soil);
     }
     colliders.push({ x: p.x, z: p.z, radius: p.radius, minY: ROOT_START.top, maxY: STONE_TOP });
@@ -209,27 +180,23 @@ export function buildCloverCampaign({ scene, world, keys, ready, notify, onSigil
   const shrines = shrineLayout();
   for (const t of shrines.thickets) vineRoad.thicket(t, t.ax, t.az);
   colliders.push(...shrines.colliders);
-  const orbMaterial = mat(0x7dffa8), spinners = [];
-  const shaftGeometry = new THREE.CylinderGeometry(.3, .36, 1, 12), capGeometry = new THREE.CylinderGeometry(.48, .38, .3, 12);
-  const orbGeometry = new THREE.IcosahedronGeometry(.3, 1), smallClover = new THREE.ExtrudeGeometry(cloverShapes(.8), { depth: .06, bevelEnabled: false }).center();
+  const orbMaterial = gemMaterial(0x6dffa0), spinners = [];
+  const shaftGeometry = new THREE.CylinderGeometry(.3, .36, 1, 8);
+  const orbGeometry = gem(new THREE.IcosahedronGeometry(.32, 0)), smallClover = new THREE.ExtrudeGeometry(cloverShapes(.8), { depth: .06, bevelEnabled: false }).center();
   function shrinePillar(x, z, floor, height, crowned) {
-    box(x, floor + .12, z, .95, .24, .95, gold);
-    const shaft = new THREE.Mesh(shaftGeometry, wallMaterial); shaft.scale.y = height; shaft.position.set(x, floor + height / 2, z);
-    shaft.castShadow = true; obstacles.add(shaft);
-    const cap = new THREE.Mesh(capGeometry, gold); cap.position.set(x, floor + height + .15, z); root.add(cap);
+    const shaft = shaftGeometry.clone(); shaft.scale(1, height, 1); block(shaft, x, floor + height / 2, z);
     if (!crowned) return;
-    const orb = new THREE.Mesh(orbGeometry, orbMaterial); orb.position.set(x, floor + height + .62, z); root.add(orb);
-    const emblem = new THREE.Mesh(smallClover, gold); emblem.position.set(x, floor + height + 1.25, z); root.add(emblem); spinners.push(emblem);
+    const orb = new THREE.Mesh(orbGeometry, orbMaterial); orb.position.set(x, floor + height + .74, z); root.add(orb);
+    const emblem = new THREE.Mesh(smallClover, gold); emblem.position.set(x, floor + height + 1.4, z); root.add(emblem); spinners.push(emblem);
   }
   for (const p of shrines.pillars) shrinePillar(p.x, p.z, p.floor, 3.2, true);
   for (const p of shrines.archPillars) shrinePillar(p.x, p.z, p.floor, 4.2, false);
-  const archGeometry = new THREE.TorusGeometry(ARCH_SPAN, .16, 8, 28, Math.PI), keystone = new THREE.ExtrudeGeometry(cloverShapes(1.2), { depth: .1, bevelEnabled: false }).center();
-  for (const a of shrines.arches) {
+  const keystone = new THREE.ExtrudeGeometry(cloverShapes(1.2), { depth: .1, bevelEnabled: false }).center();
+  for (const a of shrines.arches) for (const side of [-1, 1]) {
     const yaw = Math.atan2(-a.dx, -a.dz); // turns the torus's local x onto (-dz, dx): across the road, between its pillars
-    const ring = new THREE.Mesh(archGeometry, gold); ring.position.set(a.x, a.floor + 4.35, a.z); ring.rotation.y = yaw; root.add(ring);
-    const key = new THREE.Mesh(keystone, gold); key.position.set(a.x, a.floor + 4.35 + ARCH_SPAN, a.z); key.rotation.y = yaw; root.add(key);
+    const key = new THREE.Mesh(keystone, gold); key.position.set(a.x + a.dx * side * .43, a.floor + 4.5 + ARCH_SPAN, a.z + a.dz * side * .43); key.rotation.y = yaw; root.add(key);
   }
-  const daisGold = gold.clone(), daisIvory = mat(0xf3ecd8);
+  const daisGold = gold.clone(), daisIvory = mat(0xc9bd96);
   for (const [material, offset] of [[daisGold, -2], [daisIvory, -3]]) {
     material.polygonOffset = true; material.polygonOffsetFactor = material.polygonOffsetUnits = offset;
   }
@@ -256,10 +223,7 @@ export function buildCloverCampaign({ scene, world, keys, ready, notify, onSigil
   const guideSigns = [[-39,-424.5,Math.PI/2],[-71.5,-423,Math.PI/2],[-64.2,-458,0]];
   // Gold leaves are fixed targets. Cyan arrows on the dials are player choices.
   const dials = ROOT_LANDINGS.slice(0, 3).map((p, i) => {
-    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(.65, .85, .55, 16), wallMaterial);
-    pedestal.position.set(p.x, p.top + .275, p.z); obstacles.add(pedestal);
-    const band = new THREE.Mesh(new THREE.TorusGeometry(.67, .05, 6, 24), gold);
-    band.rotation.x = Math.PI / 2; band.position.set(p.x, p.top + .55, p.z); root.add(band);
+    block(new THREE.CylinderGeometry(.65, .85, .55, 8), p.x, p.top + .275, p.z);
     colliders.push({ x: p.x, z: p.z, radius: .7, minY: p.top, maxY: p.top + .55 });
     const dial = new THREE.Group(); dial.position.set(p.x, p.top + 1.1, p.z); root.add(dial);
     const arrow = symbol(arrowPoints, ink); arrow.scale.setScalar(.65); dial.add(arrow);
@@ -273,6 +237,8 @@ export function buildCloverCampaign({ scene, world, keys, ready, notify, onSigil
     sign(`GROWTH GUIDE ${i + 1}`, `Gold leaf: ${['NORTH', 'EAST', 'SOUTH', 'WEST'][ROOT_HEADINGS[i]]} · Cyan arrow: your choice`, sx, 14.6, sz, 2.8, yaw);
     return dial;
   });
+  lay(growthShrines({ ...shrines, span: ARCH_SPAN, planters, pedestals: ROOT_LANDINGS.slice(0, 3).map(p => ({ x: p.x, z: p.z, floor: p.top })) }), solid);
+  lay(hangingVines(ROOT_LANDINGS.map(p => ({ ...p, bottom: -7 }))), solid).castShadow = false;
   const scar = CLOVER_STORY.scar;
   // The Scar is a sealed clover dais: a gold four-leaf inlay in a gold ring, drawn just above the
   // grass (stronger depth offset than the landing cap), and the Root Sigil as an emerald clover.
@@ -388,9 +354,9 @@ export function buildCloverCampaign({ scene, world, keys, ready, notify, onSigil
   colliders.push({ x: chestAt.x, z: chestAt.z, radius: .65, minY: chestAt.top, maxY: chestAt.top + 1 });
   // The Spade castle's KayKit chest (assets/spade/chest.glb). It faces +z, toward the ledge route
   // arriving from the south; its lid is a separate node hinged at the rear edge, so it opens backward.
-  let lid = null;
+  let lid = null, chest = null;
   loadModel('assets/spade/chest.glb', 1.15).then(({ object }) => {
-    object.position.set(chestAt.x, chestAt.top, chestAt.z); root.add(object);
+    object.position.set(chestAt.x, chestAt.top, chestAt.z); root.add(object); chest = object;
     lid = object.getObjectByName('chest_lid'); onReady?.(root);
   }).catch(error => console.warn('Clover chest model unavailable.', error));
   const hook = createTideHook(); hook.scale.setScalar(1.4); // sized to read from the cutscene's camera
@@ -469,10 +435,11 @@ export function buildCloverCampaign({ scene, world, keys, ready, notify, onSigil
     if (debugOn) debug.textContent = `GROWTH STUDY · L-SYSTEM\nSeed ${world.seed} · Round ${model.generation}/3\nTurtle segments ${committed.segments.length} · Root bodies + previews ${roots.count + preview.count}/128 · Vine parts ${vineRoad.count}\nX → F[+B][-B]X\nB → d[+B][-B]\nF = walkable road; d = decorative branch\n[ ] save/restore turtle; + / − turn\n${(snapshot || committed).word}\nL · hide study · Completed road symbols never move.`;
     seen = model.version;
   }
+  repaint(root, new Map([[cliffRock, { rgb: PAINT.cliff, style: 'rock', moss: true }], [stone, { rgb: PAINT.cliff, style: 'rock', moss: true }], [bark, { rgb: PAINT.wood, style: 'boards' }]]));
   dressLivingRoad({ root, world, onReady });
   onReady?.(root);
   return {
-    model, root, obstacles, colliders, platforms: model.platforms,
+    model, root, obstacles, colliders, moving: () => [...dials, ...spinners, sigil, hook, chest].filter(Boolean), platforms: model.platforms,
     atInteraction: position => Boolean(model.interaction(position)),
     // While the Tide Hook rises out of the sky chest: where the player's hands reach.
     get reachAt() { return hook.visible ? hook.position : null; },
