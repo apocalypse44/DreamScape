@@ -1,5 +1,7 @@
 import { createPerson } from '../rendering/person.js';
 import { createBeam } from '../controllers/flashback.js';
+import { arenaSky, forecourt, raise } from '../rendering/arenaMasonry.js';
+import { gem, gemMaterial } from '../rendering/gems.js';
 import { createSileFight } from '../models/sileFight.js';
 import { voice as recorded } from './voice.js';
 import { settings } from '../models/settings.js';
@@ -33,58 +35,42 @@ export function createCitadelArena({ scene, obstacles, colliders, anchors, hud, 
   const spireAnchors = [], spireTips = [], inversion = [], darts = [], shardViews = [];
   const waveRings = [], lanceViews = []; let wardMesh = null, wallMesh = null, galeMesh = null, waveCharge = null, fleeCam = null, fleeCut = false, flash = null;
   let saved = null; // the sky and fog it found, put back on exit
-  let sweepMesh, slash, aura, shieldMesh, tetherBeam, rift, bursts, voice = null, lastPose = '', shake = 0, camPos = new T.Vector3(), camLook = new T.Vector3(), haveShot = false;
+  let sweepMesh, slash, aura, shieldMesh, tetherBeam, rift, bursts, sky, voice = null, lastPose = '', shake = 0, camPos = new T.Vector3(), camLook = new T.Vector3(), haveShot = false;
 
   function build() {
     if (built) return; built = true;
-    const stone = new T.MeshStandardMaterial({ color: 0x6f6784, roughness: .9 }), dark = new T.MeshStandardMaterial({ color: 0x3e3850, roughness: 1 });
+    const stone = new T.MeshStandardMaterial({ color: 0x6f6784, roughness: .9 });
     const hidden = mesh => { const c = mesh.clone(); c.visible = false; return c; }; // camera collision only: raycasts ignore visibility
     const glass = (color, opacity = .8) => new T.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: .25, roughness: .2, transparent: true, opacity, flatShading: true });
-    // Mesa: a flat forecourt on a tapering rock, flagstone rings, a low parapet gap at the entry.
-    const mesa = new T.Mesh(new T.CylinderGeometry(C.radius, 7, 26, 28, 3), dark); mesa.position.set(C.x, C.floor - 13, C.z); mesa.receiveShadow = true; group.add(mesa);
-    const top = new T.Mesh(new T.CircleGeometry(C.radius, 48), stone); top.rotation.x = -Math.PI / 2; top.position.set(C.x, C.floor + .01, C.z); top.receiveShadow = true; group.add(top);
-    // The parapet: a low wall round the rim, so the arena's border reads as one (bossFights.js keeps you inside it).
-    const parapet = new T.Mesh(new T.CylinderGeometry(C.radius - .45, C.radius - .45, .7, 64, 1, true), new T.MeshStandardMaterial({ color: 0x6f6784, roughness: .9, side: T.DoubleSide }));
-    parapet.position.set(C.x, C.floor + .35, C.z); group.add(parapet);
-    const cap = new T.Mesh(new T.RingGeometry(C.radius - .75, C.radius - .15, 64), new T.MeshBasicMaterial({ color: 0x9d86d8, side: T.DoubleSide }));
-    cap.rotation.x = -Math.PI / 2; cap.position.set(C.x, C.floor + .71, C.z); group.add(cap);
-    for (const [r, w] of [[6, .25], [12.5, .3], [18.5, .35]]) {
-      const ring = new T.Mesh(new T.RingGeometry(r - w, r, 64), new T.MeshBasicMaterial({ color: 0x9d86d8 })); ring.rotation.x = -Math.PI / 2; ring.position.set(C.x, C.floor + .02, C.z); group.add(ring);
-    }
-    // Great Prism: a six-sided crystal floating over a pedestal, with a crown ring and its own light.
-    const pedestal = new T.Mesh(new T.CylinderGeometry(2.6, 3, 1.2, 6), stone); pedestal.position.set(C.x, C.floor + .6, C.z); pedestal.castShadow = true; group.add(pedestal); obstacles.add(hidden(pedestal));
+    // The camera is kept out of the plinth and the needles.
+    const pedestal = new T.Mesh(new T.CylinderGeometry(2.6, 3, 1.2, 6), stone); pedestal.position.set(C.x, C.floor + .6, C.z); obstacles.add(hidden(pedestal));
     colliders.push({ x: C.x, z: C.z, radius: 2.9 });
-    prismMat = glass(ICE.getHex(), .88); prismMat.emissiveIntensity = .8;
+    prismMat = gemMaterial(0xffffff);
     const prism = new T.Group(); prism.position.set(C.x, C.floor + 6, C.z); group.add(prism);
-    const body = new T.Mesh(new T.CylinderGeometry(1.4, 1.4, 5, 6), prismMat), capTop = new T.Mesh(new T.ConeGeometry(1.4, 2.4, 6), prismMat), capBottom = capTop.clone();
+    const body = new T.Mesh(gem(new T.CylinderGeometry(1.4, 1.4, 5, 6)), prismMat), capTop = new T.Mesh(gem(new T.ConeGeometry(1.4, 2.4, 6)), prismMat), capBottom = capTop.clone();
     capTop.position.y = 3.7; capBottom.position.y = -3.7; capBottom.rotation.x = Math.PI; prism.add(body, capTop, capBottom);
     crown = new T.Mesh(new T.TorusGeometry(2.3, .12, 6, 32), new T.MeshBasicMaterial({ color: ICE, toneMapped: false })); crown.rotation.x = Math.PI / 2; crown.position.y = 2.2; prism.add(crown);
     prismLight = new T.PointLight(ICE, 1.6, 34); prismLight.position.y = 0; prism.add(prismLight);
     group.userData.prism = prism;
     // Spires: crystal needles on the rim; each tip carries a Tide Hook anchor.
+    const needles = [gemMaterial(0x8f6cff), gemMaterial(0x6f7dff)];
     for (const a of spireAngles) {
       const p = at(a, 17.2), h = 14 + Math.abs(a) % 1.3 * 2;
-      const base = new T.Mesh(new T.CylinderGeometry(1.7, 2.1, 1.6, 6), stone); base.position.set(p.x, C.floor + .8, p.z); group.add(base);
-      const needle = new T.Mesh(new T.ConeGeometry(1.25, h, 6), glass(0x5b3aa6, .92)); needle.position.set(p.x, C.floor + 1.5 + h / 2, p.z); needle.castShadow = true; group.add(needle);
+      const needle = new T.Mesh(gem(new T.ConeGeometry(1.25, h, 6, 5)), needles[spireTips.length % 2]); needle.position.set(p.x, C.floor + 1.5 + h / 2, p.z); group.add(needle);
       obstacles.add(hidden(needle)); colliders.push({ x: p.x, z: p.z, radius: 1.6 });
       const tip = { x: p.x, y: C.floor + h + 3.2, z: p.z }; spireAnchors.push(tip); anchors.push(tip);
       const crystal = new T.Mesh(new T.OctahedronGeometry(.5, 0), new T.MeshStandardMaterial({ color: 0x7fe3ee, emissive: 0x2bb8c9, emissiveIntensity: .6, flatShading: true }));
       crystal.scale.y = 1.6; crystal.position.set(tip.x, tip.y, tip.z); group.add(crystal); spireTips.push(crystal);
     }
     // Inversion anchors: obelisks Sile feeds from; beams run to her, crimson until inverted.
+    const obelisk = gem(new T.LatheGeometry([[0, 0], [.42, 0], [.52, .5], [.34, 2.7], [0, 3.4]].map(q => new T.Vector2(...q)), 4));
     for (const p of inversionAt) {
-      const ob = new T.Mesh(new T.BoxGeometry(.8, 3.4, .8), glass(CRIMSON, .92)); ob.position.set(p.x, C.floor + 1.7, p.z); ob.rotation.y = .78; group.add(ob);
+      const ob = new T.Mesh(obelisk, gemMaterial(CRIMSON)); ob.position.set(p.x, C.floor + .4, p.z); ob.rotation.y = .78; group.add(ob);
       colliders.push({ x: p.x, z: p.z, radius: .7 });
       const fill = new T.Mesh(new T.CircleGeometry(F_RADIUS, 32), new T.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: .35, depthWrite: false })); fill.rotation.x = -Math.PI / 2; fill.position.set(p.x, C.floor + .03, p.z);
       const edge = new T.Mesh(new T.RingGeometry(F_RADIUS - .12, F_RADIUS, 40), new T.MeshBasicMaterial({ color: CRIMSON, transparent: true, opacity: .55 })); edge.rotation.x = -Math.PI / 2; edge.position.set(p.x, C.floor + .03, p.z);
       group.add(fill, edge);
       inversion.push({ ob, fill, edge, red: createBeam(group, CRIMSON, .07), white: createBeam(group, 0xe8f6ff, .1), at: new T.Vector3(p.x, C.floor + 3.2, p.z) });
-    }
-    // The citadel behind: three towers with spires on their own rock, beyond the mesa's far edge.
-    for (const [dx, dz, h] of [[-15, -33, 22], [0, -38, 30], [15, -33, 22]]) {
-      const rock = new T.Mesh(new T.CylinderGeometry(7, 3, 14, 7), dark); rock.position.set(C.x + dx, C.floor - 9, C.z + dz); group.add(rock);
-      const tower = new T.Mesh(new T.BoxGeometry(6, h, 6), stone); tower.position.set(C.x + dx, C.floor + h / 2 - 2, C.z + dz); tower.castShadow = true; group.add(tower);
-      const roof = new T.Mesh(new T.ConeGeometry(4.6, 8, 4), glass(0x4a2a8f, .95)); roof.position.set(C.x + dx, C.floor + h + 2, C.z + dz); roof.rotation.y = Math.PI / 4; group.add(roof);
     }
     // Sile: the people-kit character, a procedural scythe, an aura and her siphon shield.
     sile = createPerson({ name: 'sile' }); group.add(sile.root);
@@ -114,8 +100,11 @@ export function createCitadelArena({ scene, obstacles, colliders, anchors, hud, 
     wallMesh = new T.Mesh(new T.BoxGeometry(1, 2.6, .7), new T.MeshStandardMaterial({ color: 0x8a7a63, roughness: 1, flatShading: true })); wallMesh.visible = false; wallMesh.castShadow = true; group.add(wallMesh);
     galeMesh = new T.Mesh(new T.RingGeometry(.6, SPELL.wind.range, 32, 1, -Math.PI / 2 - SPELL.wind.arc / 2, SPELL.wind.arc), new T.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false })); galeMesh.geometry.rotateX(-Math.PI / 2); galeMesh.visible = false; group.add(galeMesh);
     bursts = createBursts(group); slash = createSlash(group); flash = createFlash(group);
-    const seen = new Set();
+    const seen = new Set([prismMat, ...needles, ...inversion.map(v => v.ob.material)]); // gems are already linear
     group.traverse(o => { const m = o.material; if (!m || seen.has(m) || sile.root === o || isInside(o, sile.root)) return; seen.add(m); m.color?.convertSRGBToLinear(); m.emissive?.convertSRGBToLinear(); });
+    // The forecourt, its rock and the citadel behind (rendering/arenaMasonry.js), under a violet sky.
+    const local = q => ({ x: q.x - C.x, z: q.z - C.z }); raise(group, forecourt({ radius: C.radius, spires: spireAngles.map(a => local(at(a, 17.2))), obelisks: inversionAt.map(local) }), C.x, C.floor, C.z);
+    sky = arenaSky({ glow: [1.1, .55, 1.3], seed: 5 }); group.add(sky);
     scene.traverse(o => { if (o.isHemisphereLight || o.isDirectionalLight) daylight.push([o, o.intensity]); });
   }
   const daylight = []; // the lab's sun and sky light, dimmed under the citadel's dusk
@@ -239,8 +228,8 @@ export function createCitadelArena({ scene, obstacles, colliders, anchors, hud, 
       const s = fight.snapshot();
       // Sky and prism.
       scene.fog.color.lerp(s.chaos ? SKY_CHAOS : SKY, Math.min(1, dt * 3)); if (scene.background?.isColor) scene.background.copy(scene.fog.color);
-      const tint = ICE.clone().lerp(VIOLET, s.purple); prismMat.color.copy(tint); prismMat.emissive.copy(tint); prismLight.color.copy(tint); crown.material.color.copy(tint);
-      prismMat.emissiveIntensity = .55 + s.purple * .7 + (s.chaos ? .3 * Math.sin(now * .01) : 0); prismLight.intensity = .7 + s.purple * .6;
+      const tint = ICE.clone().lerp(VIOLET, s.purple); prismMat.color.copy(tint).lerp(ICE, .16).multiplyScalar(1.1 + s.purple * .5 + (s.chaos ? .2 * Math.sin(now * .01) : 0)); sky.userData.follow(camera, scene.fog.color, now); prismLight.color.copy(tint); crown.material.color.copy(tint);
+      prismLight.intensity = .7 + s.purple * .6;
       for (const [light, base] of daylight) light.intensity = base * .5;
       group.userData.prism.rotation.y += dt * (.2 + s.purple * .4); group.userData.prism.position.y = C.floor + 6 + Math.sin(now * .0012) * .25;
       spireTips.forEach((m, i) => { const a = spireAnchors[i], lit = grapple?.target === a, hooked = grapple?.anchor === a; m.rotation.y += dt * (lit ? 3 : .6); m.material.emissiveIntensity += ((hooked ? 2.2 : lit ? 1.4 : .5) - m.material.emissiveIntensity) * Math.min(1, dt * 10); });
@@ -277,7 +266,7 @@ export function createCitadelArena({ scene, obstacles, colliders, anchors, hud, 
       inversion.forEach((v, i) => {
         const an = s.anchors[i], lit = s.phase === 'invert' && s.time > 1.2 && s.shield;
         v.red.set(v.at, chest, lit && !an.inverted ? .7 : 0); v.white.set(v.at, chest, lit && an.inverted ? .9 : 0);
-        v.ob.material.color.copy(an.inverted ? WHITE_L : CRIMSON_L); v.ob.material.emissive.copy(v.ob.material.color);
+        v.ob.material.color.copy(an.inverted ? WHITE_L : CRIMSON_L);
         v.fill.scale.setScalar(Math.max(.001, an.inverted ? 1 : an.progress)); v.edge.material.color.copy(an.inverted ? WHITE_L : CRIMSON_L);
       });
       rift.update(s, dt, camera);

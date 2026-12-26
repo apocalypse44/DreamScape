@@ -4,6 +4,10 @@ class Vector3 {
   set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
   applyMatrix4(m) { for (const f of m.steps) this.set(...f(this.x, this.y, this.z)); return this; }
   subVectors(a, b) { return this.set(a.x - b.x, a.y - b.y, a.z - b.z); }
+  copy(a) { return this.set(a.x, a.y, a.z); }
+  dot(b) { return this.x * b.x + this.y * b.y + this.z * b.z; }
+  addScaledVector(b, k) { return this.set(this.x + b.x * k, this.y + b.y * k, this.z + b.z * k); }
+  crossVectors(a, b) { return this.copy(a).cross(b); }
   cross(b) { return this.set(this.y * b.z - this.z * b.y, this.z * b.x - this.x * b.z, this.x * b.y - this.y * b.x); }
   normalize() { const l = Math.hypot(this.x, this.y, this.z) || 1; return this.set(this.x / l, this.y / l, this.z / l); }
 }

@@ -2,6 +2,8 @@ import { createPerson, villagerColors } from '../rendering/person.js';
 import { createBeam } from '../controllers/flashback.js';
 import { createVeyrFight, VEYR_FIGHT } from '../models/veyrFight.js';
 import { createTriadRematch, REMATCH } from '../models/triadRematch.js';
+import { arenaSky, armillary, boneGate, castlePiece, courtFragment, courtRuins, courtWedge, hollowFloor as hollowGlass, lostKingdom, perch as thronePerch, raise, spine, springBasin } from '../rendering/arenaMasonry.js';
+import { gem, gemMaterial } from '../rendering/gems.js';
 import { createArenaHud, createBursts, createFlash, createPortal } from './citadelArena.js';
 import { createSigilBlade } from '../rendering/sigilBlade.js';
 import { createGrimoireBook } from './grimoireReveal.js';
@@ -21,7 +23,7 @@ import { settings } from '../models/settings.js';
 // Primitives, the existing people, the Sile rift shader and the grimoire book: nothing new downloads.
 const lin = hex => new THREE.Color(hex).convertSRGBToLinear();
 const ELOWEN_TINT = 0xb02a40; // Queen Elowen's crimson, as in Heart's flashback
-const VIOLET = 0x8a4cff, SEAM = 0xc9a8ff, STONE = 0x3b3a4a, GOLD = 0xe8b04a, BONE = 0xe9e0cc, WISP = 0xffe6a8, CRIMSON = 0xff3355, TIDE = 0x5fc8ff, FLAME = 0xff8a2a, ROOT = 0x6fdc8c;
+const VIOLET = 0x8a4cff, SEAM = 0xc9a8ff, GOLD = 0xe8b04a, BONE = 0xe9e0cc, WISP = 0xffe6a8, CRIMSON = 0xff3355, TIDE = 0x5fc8ff, FLAME = 0xff8a2a, ROOT = 0x6fdc8c;
 const SIGIL = [0xffb347, 0x6fdc8c, 0x5fc8ff, 0xf2f0ff]; // lantern, root, tide, prism
 const FOG = new THREE.Color(0x140c22), FOG_HOLLOW = new THREE.Color(0x05030a), FOG_CHAOS = new THREE.Color(0x2a0a18), FOG_DAWN = new THREE.Color(0x3a2c3c);
 const V = VEYR_FIGHT, R = REMATCH;
@@ -121,7 +123,7 @@ export function createFinaleArena({ scene, center, floor, toast = () => {} }) {
   let built = false, hud = null, voice = null, saved = null, shake = 0, haveShot = false, lastCut = -1, baseFov = null, nerisOn = false, label = '';
   const poses = new Map();
   let veyr, morcant, sile, neris, crown, crownPieces = [], wedges = [], fragments = [], anchorMeshes = [], tetherMeshes = [], kingdomMeshes = [], drainBeams = [], elowen, elowenBody, elowenAura, elowenPose = '', elowenBeam, chains, glyphTex;
-  let glyphPool = [], lanceTips = [], markPool = [], thrallPool = [], stringBeams = [], sweepGlow, bladeLane, greatBlade, firePortals = [], chainHeads = [], palmSigils = [], wisps, wispPos, sun, sunLight, rift, riftState, bursts, flash, keyLight, book, hollowGroup, upperGroup, rootBeams = [];
+  let glyphPool = [], lanceTips = [], markPool = [], thrallPool = [], stringBeams = [], sweepGlow, bladeLane, greatBlade, firePortals = [], chainHeads = [], palmSigils = [], wisps, wispPos, sun, sunLight, rift, riftState, bursts, flash, keyLight, book, sky, rings = [], hollowGroup, upperGroup, rootBeams = [];
   let gateFrame, gatePortal, gateState, supportMeshes = [], supportBeams = [], mGates = [], boneSpears = [], rushLane, lanes = [], spikePool = [], sweepRing, shardMeshes = [], circle, routeBeams = [], spring, currentBeam, spiritBall, sealCore, siphonBeam, threadBeam, claimBeams = [], stuckSpear, frozenSpike;
   let lancePool = [], wardMesh, wallPool, galeMesh;
   const daylight = [], camPos = new T.Vector3(), camLook = new T.Vector3(), look = new T.Vector3(), tmpA = new T.Vector3(), tmpB = new T.Vector3();
@@ -131,7 +133,7 @@ export function createFinaleArena({ scene, center, floor, toast = () => {} }) {
     const std = (color, extra = {}) => new T.MeshStandardMaterial({ color: lin(color), roughness: .85, flatShading: true, ...extra });
     const glow = (color, opacity = 1, extra = {}) => new T.MeshBasicMaterial({ color: lin(color), transparent: true, opacity, depthWrite: false, toneMapped: false, side: T.DoubleSide, ...extra });
     const add = (geometry, material, x, y, z, parent = group) => { const m = new T.Mesh(geometry, material); m.position.set(x, y, z); parent.add(m); return m; };
-    const stone = std(STONE), pale = std(0x8d8aa0), bone = std(BONE, { roughness: .7 }), gold = std(GOLD, { metalness: .6, roughness: .35, emissive: lin(GOLD), emissiveIntensity: .2 });
+    const bone = std(BONE, { roughness: .7 });
     glyphTex = glyphTexture();
     const glyphMat = (color, opacity = .9) => new T.MeshBasicMaterial({ map: glyphTex, color: lin(color), transparent: true, opacity, depthWrite: false, toneMapped: false, side: T.DoubleSide, blending: T.AdditiveBlending });
     upperGroup = new T.Group(); hollowGroup = new T.Group(); group.add(upperGroup, hollowGroup);
@@ -139,13 +141,13 @@ export function createFinaleArena({ scene, center, floor, toast = () => {} }) {
     // --- The Broken Observatory ---
     for (let i = 0; i < 8; i++) {
       const a0 = i / 8 * Math.PI * 2 + .02, w = new T.Group(); w.position.set(C.x, floor, C.z); upperGroup.add(w);
-      add(new T.CylinderGeometry(V.ground.radius, V.ground.radius - 2, 2.4, 6, 1, false, a0, Math.PI / 4 - .04), stone, 0, -1.2, 0, w).receiveShadow = true;
-      add(new T.ConeGeometry(V.ground.radius - 2, 6, 6, 1, false, a0, Math.PI / 4 - .04), std(0x26222e), 0, -5.4, 0, w).rotation.x = Math.PI;
-      add(new T.RingGeometry(9.6, 10, 8, 1, a0, Math.PI / 4 - .04), glow(SIGIL[i % 4], .75), 0, .03, 0, w).rotation.x = -Math.PI / 2;
+      raise(w, courtWedge(i, V.ground.radius, a0, Math.PI / 4 - .04), 0, 0, 0);
       wedges.push({ g: w, a: a0 + Math.PI / 8, spin: (i % 2 ? 1 : -1) * (.4 + i * .05) });
     }
-    add(new T.RingGeometry(4.4, 4.7, 48), glow(VIOLET, .5), C.x, floor + .04, C.z, upperGroup).rotation.x = -Math.PI / 2;
-    fight.fragmentAt.forEach(s => add(new T.CylinderGeometry(3.6, 2.2, 3, 7), pale, s.x, floor + V.seal.top - 1.5, s.z, upperGroup));
+    fight.fragmentAt.forEach((s, i) => raise(upperGroup, courtFragment(3.6, i), s.x, floor + V.seal.top, s.z));
+    raise(upperGroup, courtRuins([...fight.fragmentAt.map(s => Math.atan2(s.x - C.x, s.z - C.z)), 0, -Math.PI / 2]), C.x, floor, C.z); // clear of the grapple lines, the way in and Morcant's gate
+    for (const [r, from, to, x, y] of [[27, .35, 2.6, 1.25, .3], [23, 3.4, 5.9, 1.1, -.5]]) { const ring = raise(group, armillary(r, from, to), C.x, floor + 2, C.z - 6); ring.rotation.set(x - Math.PI / 2, y, 0); rings.push(ring); } // the observatory's great armillary, in pieces
+    sky = arenaSky({ glow: [3.6, 1.5, 4.2], seed: 9 }); group.add(sky);
     // The six anchors (three true, three decoys, identical to the eye), each on a glyph, chained up to the Crown.
     fight.anchorAt.forEach(a => {
       const m = add(new T.OctahedronGeometry(.6, 0), std(VIOLET, { emissive: lin(VIOLET), emissiveIntensity: 1.4 }), a.x, a.y, a.z, upperGroup); m.scale.y = 1.7;
@@ -155,28 +157,23 @@ export function createFinaleArena({ scene, center, floor, toast = () => {} }) {
     });
     anchors.forEach(a => add(new T.OctahedronGeometry(.45, 0), std(0x7fe3ee, { emissive: lin(0x2bb8c9), emissiveIntensity: .9 }), a.x, a.y, a.z, upperGroup).scale.y = 1.6);
     const P = fight.perch;
-    add(new T.CylinderGeometry(3.2, 1.2, 2.6, 7), pale, P.x, P.y - 1.3, P.z, upperGroup);
-    [-1.5, 0, 1.5].forEach((x, i) => { const h = 1.5 - i % 2 * .5, th = add(new T.BoxGeometry(.7, h, .4), stone, P.x + x, P.y + h / 2, P.z - 2.4, upperGroup); th.rotation.z = (i - 1) * .3; add(new T.BoxGeometry(.8, .1, .5), gold, 0, h / 2, 0, th); });
-    for (let i = 0; i < 16; i++) {
-      const kind = i % 3, m = kind === 0 ? new T.Mesh(new T.ConeGeometry(1.2, 6, 6), pale) : kind === 1 ? new T.Mesh(new T.BoxGeometry(4, 2.4, 1), stone) : new T.Mesh(new T.TorusGeometry(2, .5, 5, 10, Math.PI), pale);
-      group.add(m); fragments.push({ m, a: i / 16 * Math.PI * 2, r: 28 + (i * 7) % 16, y: floor - 6 + (i * 5) % 22, spin: .05 + (i % 5) * .02, tilt: i * 1.7 });
-    }
+    raise(upperGroup, thronePerch(), P.x, P.y, P.z);
+    const pieces = [0, 1, 2, 3].map(castlePiece);
+    for (let i = 0; i < 16; i++) fragments.push({ m: raise(group, pieces[i % 4], 0, 0, 0), a: i / 16 * Math.PI * 2, r: 28 + (i * 7) % 16, y: floor - 6 + (i * 5) % 22, spin: .05 + (i % 5) * .02, tilt: i % 4 ? i * 1.7 : i * .11 });
     // --- The rematch: Morcant's bone gate (west rim), his supports, the spring and its stolen current (east rim) ---
     const G = rematch.gateAt;
     gateFrame = new T.Group(); gateFrame.position.set(G.x, floor, G.z); gateFrame.rotation.y = Math.PI / 2; upperGroup.add(gateFrame);
-    for (const k of [-1, 1]) { add(new T.BoxGeometry(.8, 7.5, .8), gold, k * 2.6, 3.75, 0, gateFrame); for (let r = 0; r < 4; r++) add(new T.BoxGeometry(1, .2, 1), bone, k * 2.6, 1 + r * 1.8, 0, gateFrame); }
-    add(new T.TorusGeometry(2.6, .4, 6, 20, Math.PI), gold, 0, 7.5, 0, gateFrame);
+    raise(gateFrame, boneGate(2.6, 7.5), 0, 0, 0);
     gatePortal = new T.Group(); gatePortal.position.set(G.x + .1, floor + 4.6, G.z); gatePortal.scale.setScalar(.3); upperGroup.add(gatePortal);
     gateState = { rift: 0, riftOpen: .4, closing: 0, riftAt: new T.Vector3() }; gatePortal.userData.portal = createPortal(gatePortal);
+    const supportShape = spine(5, .58), coreShape = gem(new T.OctahedronGeometry(.45, 0));
     rematch.supportAt.forEach(s => {
-      const body = new T.Group(); body.position.set(s.x, floor, s.z); upperGroup.add(body);
-      for (let k = 0; k < 5; k++) { add(new T.CylinderGeometry(.42 - k * .03, .5 - k * .03, .55, 8), bone, 0, .3 + k * .62, 0, body); const sp = add(new T.ConeGeometry(.12, .9, 5), bone, Math.sin(k * 2.1) * .5, .4 + k * .62, Math.cos(k * 2.1) * .5, body); sp.rotation.set(Math.cos(k * 2.1) * 1.1, 0, -Math.sin(k * 2.1) * 1.1); }
-      const core = add(new T.OctahedronGeometry(.45, 0), std(GOLD, { emissive: lin(GOLD), emissiveIntensity: 1.4 }), 0, 3.4, 0, body); core.scale.y = 1.5;
+      const body = raise(upperGroup, supportShape, s.x, floor, s.z), core = add(coreShape, gemMaterial(0xffc35a), 0, 3.4, 0, body); core.scale.y = 1.5;
       supportMeshes.push({ body, core }); supportBeams.push(createBeam(upperGroup, lin(GOLD), .07));
     });
     const SP = rematch.springAt;
     spring = new T.Group(); spring.position.set(SP.x, floor, SP.z); upperGroup.add(spring);
-    add(new T.CylinderGeometry(1.4, 1.6, .6, 12), pale, 0, .3, 0, spring); add(new T.CircleGeometry(1.2, 24), glow(TIDE, .8), 0, .62, 0, spring).rotation.x = -Math.PI / 2;
+    raise(spring, springBasin(), 0, 0, 0); add(new T.CircleGeometry(1.2, 24), glow(TIDE, .8), 0, .62, 0, spring).rotation.x = -Math.PI / 2;
     currentBeam = createBeam(upperGroup, lin(TIDE), .14);
     spiritBall = add(new T.SphereGeometry(.45, 16, 12), glow(0xbff0ff, .95, { blending: T.AdditiveBlending }), 0, 0, 0, upperGroup); spiritBall.add(new T.Mesh(new T.SphereGeometry(.9, 12, 10), glow(TIDE, .25, { blending: T.AdditiveBlending }))); spiritBall.visible = false;
     circle = new T.Group(); circle.position.set(rematch.circleAt.x, floor + .05, rematch.circleAt.z); upperGroup.add(circle);
@@ -206,12 +203,10 @@ export function createFinaleArena({ scene, center, floor, toast = () => {} }) {
       for (let r = 0; r < 7; r++) { const m = add(new T.DodecahedronGeometry(.62, 0), rock, 0, .7, 0, wallPool); m.scale.set(1.1, 1.3, .8); m.rotation.y = r * 1.3; const sp = add(new T.ConeGeometry(.18, 1.2, 5), std(0xd9e4ff, { emissive: lin(0x9fd8ff), emissiveIntensity: .8 }), 0, 1.4, 0, m); sp.userData.spike = true; } }
     galeMesh = add(new T.RingGeometry(.6, 8, 32, 1, -Math.PI / 2 - .85, 1.7), glow(0xdff6ff, 0), 0, 0, 0); galeMesh.geometry.rotateX(-Math.PI / 2);
     // --- The Hollow ---
-    add(new T.CylinderGeometry(12, 9, 2, 40), std(0x0b0910, { metalness: .7, roughness: .15 }), C.x, hollowFloor - 1, C.z, hollowGroup);
-    add(new T.RingGeometry(11.6, 12, 64), glow(VIOLET, .8), C.x, hollowFloor + .03, C.z, hollowGroup).rotation.x = -Math.PI / 2;
+    raise(hollowGroup, hollowGlass(12), C.x, hollowFloor, C.z);
     add(new T.PlaneGeometry(9, 9), glyphMat(VIOLET, .25), C.x, hollowFloor + .02, C.z, hollowGroup).rotation.x = -Math.PI / 2;
     fight.tetherAt.forEach(s => { const m = add(new T.OctahedronGeometry(.55, 0), std(SEAM, { emissive: lin(VIOLET), emissiveIntensity: 2 }), s.x, s.y, s.z, hollowGroup); m.scale.y = 2; tetherMeshes.push(m); });
-    const kingdom = [new T.CylinderGeometry(.8, 1.2, 9, 6), new T.IcosahedronGeometry(3, 0), new T.TorusGeometry(3, .6, 5, 12, Math.PI), new T.OctahedronGeometry(3, 0)];
-    kingdom.forEach((geo, i) => { const m = add(geo, glow(SIGIL[i], .22, { side: T.FrontSide }), 0, 0, 0, hollowGroup); kingdomMeshes.push(m); drainBeams.push(createBeam(group, lin(SIGIL[i]), .12)); fragments.push({ m, a: i * Math.PI / 2 + Math.PI / 4, r: 34, y: hollowFloor + 6 + i * 2, spin: .015, tilt: i, hollow: true }); });
+    SIGIL.forEach((_, i) => { const m = raise(hollowGroup, lostKingdom(i), 0, 0, 0, { unlit: true }); kingdomMeshes.push(m); drainBeams.push(createBeam(group, lin(SIGIL[i]), .12)); fragments.push({ m, a: i * Math.PI / 2 + Math.PI / 4, r: 34, y: hollowFloor + 3 + i * 2, spin: .015, tilt: 0, hollow: true }); });
     // --- Characters ---
     veyr = createPerson({ name: 'veyr' }); veyr.root.scale.setScalar(1.15); group.add(veyr.root);
     morcant = createPerson({ name: 'morcant' }); morcant.root.scale.setScalar(1.3); morcant.root.visible = false; group.add(morcant.root);
@@ -490,7 +485,8 @@ export function createFinaleArena({ scene, center, floor, toast = () => {} }) {
       const isBroken = !rm && s.platformBroken;
       upperGroup.visible = !isBroken || brokeAt.t < 4; hollowGroup.visible = !rm && (s.platformBroken || s.phase === 'chainShot');
       wedges.forEach((w, i) => { if (brokeAt.t < 0) return; const k = brokeAt.t; w.g.position.set(C.x + Math.sin(w.a) * k * 2.2, floor - k * k * (2.5 + i * .3), C.z + Math.cos(w.a) * k * 2.2); w.g.rotation.set(k * w.spin * .6, 0, k * w.spin * .4); });
-      fragments.forEach((f, i) => { if (f.hollow && !isBroken) { f.m.visible = false; return; } f.m.visible = true; f.a += f.spin * slow; f.m.position.set(C.x + Math.sin(f.a) * f.r, f.y + Math.sin(t * .4 + i) * .8, C.z + Math.cos(f.a) * f.r); f.m.rotation.set(f.tilt + t * .05, f.a, t * .03 * (i % 3)); });
+      fragments.forEach((f, i) => { if (f.hollow && !isBroken) { f.m.visible = false; return; } f.m.visible = true; f.a += f.spin * slow; f.m.position.set(C.x + Math.sin(f.a) * f.r, f.y + Math.sin(t * .4 + i) * .8, C.z + Math.cos(f.a) * f.r); f.hollow ? f.m.rotation.set(Math.sin(t * .3 + i) * .08, f.a, .1) : f.m.rotation.set(f.tilt + t * .05, f.a, t * .03 * (i % 3)); });
+      rings.forEach((r, i) => { r.visible = !isBroken; r.rotation.z = t * (i ? -.02 : .015); }); sky.userData.follow(camera, scene.fog.color, now, !rm && (s.phase === 'ending' || s.phase === 'done'));
       gateFrame.visible = rm || false; gatePortal.visible = rm;
       // ---- the rematch ----
       let claim = -1;

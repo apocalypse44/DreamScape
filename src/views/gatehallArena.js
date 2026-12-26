@@ -1,6 +1,8 @@
 import { createPerson } from '../rendering/person.js';
 import { createBeam } from '../controllers/flashback.js';
 import { createMorcantFight, MORCANT_FIGHT } from '../models/morcantFight.js';
+import { armillary, arenaSky, gatehall, raise, spine } from '../rendering/arenaMasonry.js';
+import { gem, gemMaterial } from '../rendering/gems.js';
 import { createArenaHud, createBursts, createFlash } from './citadelArena.js';
 import { createSigilBlade } from '../rendering/sigilBlade.js';
 import { createGrimoireBook } from './grimoireReveal.js';
@@ -16,7 +18,7 @@ import { settings } from '../models/settings.js';
 // Morcant person; nothing new downloads. Lives in the movement lab for now (views/movementLab.js).
 export const GATEHALL = { radius: 16, wall: 12 };
 const lin = hex => new THREE.Color(hex).convertSRGBToLinear();
-const GOLD = 0xe8b04a, VIOLET = 0x7a3cff, BONE = 0xe9e0cc, CHARCOAL = 0x2b2833, FLAME = 0xff8a2a, CRIMSON = 0xff3355, TIDE = 0x5fc8ff;
+const GOLD = 0xe8b04a, VIOLET = 0x7a3cff, BONE = 0xe9e0cc, FLAME = 0xff8a2a, CRIMSON = 0xff3355, TIDE = 0x5fc8ff;
 const FOG = new THREE.Color(0x1a1226), FOG_CHAOS = new THREE.Color(0x3a0f1c);
 const M = MORCANT_FIGHT;
 const FORGE_AT = 9.8; // ending time the camera cuts to the traveller for the sigil-blade's forging
@@ -68,7 +70,7 @@ export function createGatehall({ scene, center, floor, toast = () => {}, obstacl
   const platforms = [{ name: 'gatehall-floor', x: C.x, z: C.z, top: floor, bottom: floor - 1, solid: false,
     contains: (x, z, pad = 0) => group.visible && Math.hypot(x - C.x, z - C.z) < R + 1 + pad }]; // only while the hall exists
 
-  let built = false, morcant = null, aura, shieldMesh, fists = [], pillars = [], portal, bursts, flash, overhead, voice = null, hud = null;
+  let built = false, morcant = null, aura, shieldMesh, fists = [], pillars = [], portal, bursts, flash, overhead, fire, sky, voice = null, hud = null;
   let spearGates = [], spearPool = [], spiderPool = [], spikePool = [], lane, groveMarks = [], claw, jaw, lancePool = [], wallPool = [], ward, gale, lanceLight;
   let lastPose = '', shake = 0, saved = null, haveShot = false, exitCam = null, baseFov = null;
   const camPos = new T.Vector3(), camLook = new T.Vector3(), chest = new T.Vector3(), look = new T.Vector3();
@@ -79,45 +81,23 @@ export function createGatehall({ scene, center, floor, toast = () => {}, obstacl
     const std = (color, extra = {}) => new T.MeshStandardMaterial({ color: lin(color), roughness: .85, flatShading: true, ...extra });
     const glow = (color, opacity = 1, extra = {}) => new T.MeshBasicMaterial({ color: lin(color), transparent: true, opacity, depthWrite: false, toneMapped: false, side: T.DoubleSide, ...extra });
     const add = (geometry, material, x, y, z, parent = group) => { const m = new T.Mesh(geometry, material); m.position.set(x, y, z); parent.add(m); return m; };
-    const charcoal = std(CHARCOAL), bone = std(BONE, { roughness: .7 }), gold = std(GOLD, { metalness: .6, roughness: .35, emissive: lin(GOLD), emissiveIntensity: .15 });
-    // Floor: a charcoal drum top with gold inlay rings and eight spokes running to the gates.
-    add(new T.CylinderGeometry(R + 1.6, R + 1, 2, 48), charcoal, C.x, floor - 1, C.z).receiveShadow = true;
-    for (const r of [5, 10, 14]) add(new T.RingGeometry(r - .14, r, 64), glow(GOLD, .7), C.x, floor + .02, C.z).rotation.x = -Math.PI / 2;
-    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + Math.PI / 8, mid = at(a, 9.5); add(new T.PlaneGeometry(.12, 9), glow(GOLD, .45), mid.x, floor + .02, mid.z).rotation.set(-Math.PI / 2, 0, a); }
-    // The drum wall, and eight bone gate-frames set into it, each a sleeping void. His is the far one, in gold.
-    const wall = add(new T.CylinderGeometry(R + 1.5, R + 1.5, GATEHALL.wall, 48, 1, true), std(0x332e3d, { side: T.BackSide }), C.x, floor + GATEHALL.wall / 2, C.z);
-    if (obstacles) { const blocker = wall.clone(); blocker.visible = false; obstacles.add(blocker); } // camera collision only: raycasts ignore visibility
-    for (let i = 0; i < 8; i++) {
-      const a = i / 8 * Math.PI * 2, p = at(a, R + 1.2), big = i === 4, w = big ? 3.4 : 2.2, h = big ? 8.5 : 6.5;
-      const frame = new T.Group(); frame.position.set(p.x, floor, p.z); frame.rotation.y = a + Math.PI; group.add(frame);
-      for (const k of [-1, 1]) add(new T.BoxGeometry(.7, h, .7), big ? gold : bone, k * w, h / 2, 0, frame);
-      add(new T.TorusGeometry(w, .35, 6, 20, Math.PI), big ? gold : bone, 0, h, 0, frame);
-      if (big) { portal = createArchPortal(w - .35, h); portal.position.z = .05; frame.add(portal); } // his gate: the portal fills the arch exactly
-      else add(new T.ShapeGeometry(archShape(w - .35, h), 16), glow(VIOLET, .22), 0, 0, .05, frame);
-      for (let r = 0; r < 3; r++) add(new T.BoxGeometry(.9, .18, .9), big ? bone : gold, (r % 2 ? 1 : -1) * w, 1.2 + r * 1.9, 0, frame);
-    }
+    const bone = std(BONE, { roughness: .7 });
+    // The hall itself (rendering/arenaMasonry.js): paving, wall, gate frames, ribs, his skull. Each gate but his sleeps.
+    const hall = gatehall({ radius: R, wall: GATEHALL.wall, half: 2.2, height: 6.5, bigHalf: 3.4, bigHeight: 8.5 }); raise(group, hall, C.x, floor, C.z);
+    fire = raise(group, { light: hall.fire, solid: null }, C.x, floor + 1.3, C.z); sky = arenaSky({ glow: [2.4, 1.1, 2.6], seed: 2 }); group.add(sky);
+    if (obstacles) { const blocker = new T.Mesh(new T.CylinderGeometry(R + 1.5, R + 1.5, GATEHALL.wall, 48, 1, true), new T.MeshBasicMaterial({ side: T.BackSide })); blocker.position.set(C.x, floor + GATEHALL.wall / 2, C.z); blocker.visible = false; obstacles.add(blocker); } // camera collision only: raycasts ignore visibility
+    { const p = at(Math.PI, R + 1.2), frame = new T.Group(); frame.position.set(p.x, floor, p.z); group.add(frame); portal = createArchPortal(3.05, 8.5); portal.position.z = .05; frame.add(portal); } // his gate: the portal fills the arch exactly
     // Overhead: the Hollow Gate's ring turning in the void, chained to the wall top.
-    overhead = add(new T.TorusGeometry(13, .5, 8, 64), gold, C.x, floor + 26, C.z); overhead.rotation.x = Math.PI / 2;
-    add(new T.TorusGeometry(9, .2, 6, 48), glow(VIOLET, .6), 0, 0, 0, overhead);
-    for (let i = 0; i < 8; i++) {
-      const a = i / 8 * Math.PI * 2, top = at(a, R + 1.2), ring = at(a, 13), from = new T.Vector3(top.x, floor + GATEHALL.wall, top.z), to = new T.Vector3(ring.x, floor + 26, ring.z);
-      const chain = add(new T.CylinderGeometry(.08, .08, from.distanceTo(to), 5), std(0x6b5a3a, { metalness: .5 }), (from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2);
-      chain.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), to.clone().sub(from).normalize());
-    }
-    // Four bone pillars: stacked vertebrae with spurs and a gold core. Beams run from each to his core.
+    overhead = new T.Group(); overhead.position.set(C.x, floor + 26, C.z); overhead.rotation.x = Math.PI / 2; group.add(overhead);
+    raise(overhead, armillary(13, 0, Math.PI * 2), 0, 0, 0); raise(overhead, armillary(10.6, .3, 5.6), 0, 0, 0); add(new T.TorusGeometry(9, .2, 6, 48), glow(VIOLET, .6), 0, 0, 0, overhead);
+    // Four bone pillars, each with a gold core. Beams run from each to his core.
+    const vertebrae = spine(6, .7), coreShape = gem(new T.OctahedronGeometry(.5, 0));
     for (const p of pillarAt) {
-      const body = new T.Group(); body.position.set(p.x, floor, p.z); group.add(body);
-      for (let k = 0; k < 6; k++) {
-        add(new T.CylinderGeometry(.42 - k * .03, .5 - k * .03, .55, 8), bone, 0, .3 + k * .7, 0, body);
-        add(new T.CylinderGeometry(.3, .3, .18, 8), std(0xb7a98c), 0, .66 + k * .7, 0, body);
-        const spur = add(new T.ConeGeometry(.12, .9, 5), bone, Math.sin(k * 2.1) * .5, .4 + k * .7, Math.cos(k * 2.1) * .5, body); spur.rotation.set(Math.cos(k * 2.1) * 1.1, 0, -Math.sin(k * 2.1) * 1.1);
-      }
-      const core = add(new T.OctahedronGeometry(.5, 0), new T.MeshStandardMaterial({ color: lin(GOLD), emissive: lin(GOLD), emissiveIntensity: 1.4, flatShading: true }), p.x, floor + 4.9, p.z);
-      core.scale.y = 1.5;
+      const body = raise(group, vertebrae, p.x, floor, p.z), core = add(coreShape, gemMaterial(0xffc35a), p.x, floor + 4.9, p.z); core.scale.y = 1.5;
       pillars.push({ body, core, beam: createBeam(group, GOLD, .08), at: new T.Vector3(p.x, floor + 4.9, p.z) });
     }
     // Light: gold from the ring, violet from his gate.
-    const sky = new T.HemisphereLight(lin(0xb8a0ff), lin(0x2a1f18), .55); group.add(sky);
+    const dim = new T.HemisphereLight(lin(0xb8a0ff), lin(0x2a1f18), .55); group.add(dim);
     const top = new T.PointLight(lin(GOLD), 1.3, 46, 1.4); top.position.set(C.x, floor + 14, C.z); group.add(top);
     const gateLight = new T.PointLight(lin(VIOLET), .8, 30, 1.5); gateLight.position.set(fight.gateAt.x, floor + 5, fight.gateAt.z + 2); group.add(gateLight);
     // Morcant: the people-kit warden, scaled up for weight. Gate rings orbit his fists.
@@ -156,7 +136,7 @@ export function createGatehall({ scene, center, floor, toast = () => {}, obstacl
     ward = add(new T.SphereGeometry(1.5, 20, 14), new T.MeshStandardMaterial({ color: lin(TIDE), emissive: lin(TIDE), emissiveIntensity: .4, transparent: true, opacity: .3, roughness: .1, depthWrite: false }), 0, 0, 0);
     gale = add(new T.RingGeometry(.6, M.spells.wind.range, 32, 1, -Math.PI / 2 - M.spells.wind.arc / 2, M.spells.wind.arc), glow(0xdff6ff, 0), 0, 0, 0); gale.geometry.rotateX(-Math.PI / 2);
     bursts = createBursts(group); flash = createFlash(group);
-    scene.traverse(o => { if ((o.isHemisphereLight || o.isDirectionalLight) && o !== sky) daylight.push([o, o.intensity]); });
+    scene.traverse(o => { if ((o.isHemisphereLight || o.isDirectionalLight) && o !== dim) daylight.push([o, o.intensity]); });
   }
   // A bone spider: a ribbed abdomen, a skull head with two red eyes, eight jointed legs.
   // A bone spider, built like the real thing: a head-chest (cephalothorax) with eight red eyes, fangs and two small
@@ -422,7 +402,7 @@ export function createGatehall({ scene, center, floor, toast = () => {}, obstacl
       const s = fight.snapshot(), p = s.morcant, pp = player.position;
       const k = Math.min(1, dt * 3); scene.fog.color.lerp(s.chaos ? FOG_CHAOS : FOG, k); if (scene.background?.isColor) scene.background.copy(scene.fog.color);
       for (const [light, base] of daylight) light.intensity = base * .35;
-      overhead.rotation.z += dt * .12;
+      overhead.rotation.z += dt * .12; fire.scale.y = 1 + .12 * Math.sin(now * .011) + .07 * Math.sin(now * .027); sky.userData.follow(camera, scene.fog.color, now);
       // Morcant.
       morcant.root.visible = s.pose !== 'hidden' && !s.gone;
       // As Sile: full size until the vortex takes him, then gone. The intro is the reverse: he grows out of it.
@@ -471,7 +451,7 @@ export function createGatehall({ scene, center, floor, toast = () => {}, obstacl
       // Pillars: lit cores, beams to his chest while sealed, shorter when burned through.
       pillars.forEach((v, i) => {
         const st = s.pillars[i], kk = st.hp / st.max, lit = s.phase === 'seal' && st.hp > 0;
-        v.core.visible = st.hp > 0; v.core.rotation.y += dt * (lit ? 2 : .5); v.core.material.emissiveIntensity = .4 + 1.4 * kk;
+        v.core.visible = st.hp > 0; v.core.rotation.y += dt * (lit ? 2 : .5); v.core.scale.setScalar(.7 + .3 * kk); v.core.scale.y *= 1.5;
         v.body.scale.y += ((st.hp > 0 ? 1 : .4) - v.body.scale.y) * Math.min(1, dt * 6);
         v.beam.set(v.at, chest, lit && s.shield ? .5 + .4 * kk : 0);
       });
