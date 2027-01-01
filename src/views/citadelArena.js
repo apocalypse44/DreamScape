@@ -1,6 +1,8 @@
 import { createPerson } from '../rendering/person.js';
 import { createBeam } from '../controllers/flashback.js';
 import { arenaSky, forecourt, raise } from '../rendering/arenaMasonry.js';
+import { createSpellLook } from '../rendering/spells.js';
+import { createSparks } from '../rendering/sparks.js';
 import { gem, gemMaterial } from '../rendering/gems.js';
 import { createSileFight } from '../models/sileFight.js';
 import { voice as recorded } from './voice.js';
@@ -33,7 +35,7 @@ export function createCitadelArena({ scene, obstacles, colliders, anchors, hud, 
   const fight = createSileFight({ center: C, floor: C.floor, anchors: inversionAt });
   let built = false, sile = null, scythe = null, prismMat = null, prismLight = null, crown = null;
   const spireAnchors = [], spireTips = [], inversion = [], darts = [], shardViews = [];
-  const waveRings = [], lanceViews = []; let wardMesh = null, wallMesh = null, galeMesh = null, waveCharge = null, fleeCam = null, fleeCut = false, flash = null;
+  const waveRings = []; let spells = null, waveCharge = null, fleeCam = null, fleeCut = false, flash = null;
   let saved = null; // the sky and fog it found, put back on exit
   let sweepMesh, slash, aura, shieldMesh, tetherBeam, rift, bursts, sky, voice = null, lastPose = '', shake = 0, camPos = new T.Vector3(), camLook = new T.Vector3(), haveShot = false;
 
@@ -94,11 +96,8 @@ export function createCitadelArena({ scene, obstacles, colliders, anchors, hud, 
     // Siphon waves: crimson rings that race out along the floor; a pulse at her feet while she rears up.
     for (let i = 0; i < 4; i++) { const w = new T.Mesh(new T.TorusGeometry(1, .16, 6, 64), new T.MeshBasicMaterial({ color: CRIMSON, transparent: true, opacity: .85, depthWrite: false, toneMapped: false })); w.rotation.x = Math.PI / 2; w.visible = false; group.add(w); waveRings.push(w); }
     waveCharge = new T.Mesh(new T.RingGeometry(.4, 3, 48), new T.MeshBasicMaterial({ color: CRIMSON, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide })); waveCharge.rotation.x = -Math.PI / 2; group.add(waveCharge);
-    // The traveller's spells (her shield drinks the attacking ones): lances, the ward bubble, the wall, the gale's fan.
-    for (let i = 0; i < 6; i++) { const l = new T.Mesh(new T.ConeGeometry(.18, 1.2, 8), new T.MeshBasicMaterial({ color: 0xff8a3a, toneMapped: false })); l.geometry.rotateX(Math.PI / 2); l.visible = false; group.add(l); lanceViews.push(l); }
-    wardMesh = new T.Mesh(new T.SphereGeometry(1.5, 20, 14), new T.MeshStandardMaterial({ color: 0x5ec8ff, emissive: 0x5ec8ff, emissiveIntensity: .4, transparent: true, opacity: .3, roughness: .1, depthWrite: false })); wardMesh.visible = false; group.add(wardMesh);
-    wallMesh = new T.Mesh(new T.BoxGeometry(1, 2.6, .7), new T.MeshStandardMaterial({ color: 0x8a7a63, roughness: 1, flatShading: true })); wallMesh.visible = false; wallMesh.castShadow = true; group.add(wallMesh);
-    galeMesh = new T.Mesh(new T.RingGeometry(.6, SPELL.wind.range, 32, 1, -Math.PI / 2 - SPELL.wind.arc / 2, SPELL.wind.arc), new T.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false })); galeMesh.geometry.rotateX(-Math.PI / 2); galeMesh.visible = false; group.add(galeMesh);
+    // The traveller's spells (her shield drinks the attacking ones).
+    spells = createSpellLook({ scene, parent: group, range: SPELL.wind.range, arc: SPELL.wind.arc, stone: 0x77709a });
     bursts = createBursts(group); slash = createSlash(group); flash = createFlash(group);
     const seen = new Set([prismMat, ...needles, ...inversion.map(v => v.ob.material)]); // gems are already linear
     group.traverse(o => { const m = o.material; if (!m || seen.has(m) || sile.root === o || isInside(o, sile.root)) return; seen.add(m); m.color?.convertSRGBToLinear(); m.emissive?.convertSRGBToLinear(); });
@@ -251,10 +250,7 @@ export function createCitadelArena({ scene, obstacles, colliders, anchors, hud, 
       scythe.visible = s.pose !== 'kneel';
       sweepMesh.visible = a?.kind === 'sweep'; sweepMesh.position.set(p.x, C.floor + .05, p.z); sweepMesh.rotation.y = a?.yaw ?? 0;
       sweepMesh.material.opacity = a?.stage === 'windup' ? .12 + .45 * a.progress * (.75 + .25 * Math.sin(now * .03)) : .85;
-      lanceViews.forEach((l, i) => { const ln = s.lances[i]; l.visible = Boolean(ln); if (ln) { l.position.set(ln.x, ln.y, ln.z); l.lookAt(ln.x + ln.vx, ln.y + ln.vy, ln.z + ln.vz); } });
-      wardMesh.visible = s.ward > 0; if (wardMesh.visible) { wardMesh.position.set(player.position.x, player.position.y - .9, player.position.z); wardMesh.material.opacity = .18 + .2 * Math.min(1, s.ward); }
-      const wl = s.walls[0]; wallMesh.visible = Boolean(wl); if (wl) { const rise = Math.min(1, (SPELL.earth.last - wl.t) / .2, wl.t / .4); wallMesh.scale.set(wl.half * 2, rise, 1); wallMesh.position.set(wl.x, C.floor + 1.3 * rise, wl.z); wallMesh.rotation.y = wl.yaw; }
-      galeMesh.visible = Boolean(s.gale); if (s.gale) { galeMesh.position.set(s.gale.x, C.floor + .3, s.gale.z); galeMesh.rotation.y = s.gale.yaw; galeMesh.material.opacity = .6 * (1 - s.gale.t / .45); galeMesh.scale.setScalar(.6 + s.gale.t * 1.2); }
+      spells.show(s, { floor: C.floor, player, dt });
       aura.material.color.copy(s.fed ? FED_L : CRIMSON_L); if (s.fed) aura.material.opacity += .06 * s.fed; // she glows with what she drank
       darts.forEach((m, i) => { const d = s.darts[i]; m.visible = Boolean(d); if (d) { m.position.set(d.x, d.y, d.z); m.lookAt(player.position); } });
       shardViews.forEach((v, i) => {
@@ -382,25 +378,7 @@ export function createSlash(group) {
   };
 }
 
-// Pooled spark bursts.
-export function createBursts(group, count = 96) {
-  const positions = new Float32Array(count * 3), geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.4, 'rgba(255,255,255,.6)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32);
-  const material = new THREE.PointsMaterial({ color: 0xffffff, size: .12, map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); // soft round sparks, not squares
-  const points = new THREE.Points(geometry, material); points.frustumCulled = false; group.add(points);
-  const sparks = Array.from({ length: count }, () => ({ p: new THREE.Vector3(0, -99, 0), v: new THREE.Vector3(), life: 0 })); let next = 0;
-  return {
-    at(where, color, lift = 0, n = 12) {
-      material.color.set(color).convertSRGBToLinear();
-      for (let i = 0; i < n; i++) { const s = sparks[next = (next + 1) % count]; s.p.set(where.x, where.y + lift, where.z); s.v.set((Math.random() - .5) * 6, Math.random() * 5 + 1, (Math.random() - .5) * 6); s.life = .4 + Math.random() * .25; }
-    },
-    update(dt) {
-      sparks.forEach((s, i) => { if (s.life > 0) { s.life -= dt; s.v.y -= 12 * dt; s.p.addScaledVector(s.v, dt); } else s.p.y = -99; positions.set([s.p.x, s.p.y, s.p.z], i * 3); });
-      geometry.attributes.position.needsUpdate = true;
-    },
-  };
-}
+export const createBursts = createSparks;
 
 // The fight HUD in the lab page: Sile's health, yours, charge pips, Calm/Chaos, hint and subtitles.
 export function createArenaHud(doc = document) {

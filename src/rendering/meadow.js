@@ -25,6 +25,13 @@ vec3 meadowTint(vec2 p) {
 vec3 scorch(vec3 c, float dry) { return mix(c, dot(c, vec3(0.4)) * vec3(0.95, 0.55, 0.35), dry); }`;
 
 export const lawnDry = { value: 0 }; // 0 green, 1 scorched by chaos; the ground (grass.js) shares it
+// The last gale thrown over the grass. uGaleAt: x, ground y, z, seconds since; uGaleDir: direction x, z, range, cos(half angle).
+const gale = { uGaleAt: { value: { x: 0, y: 0, z: 0, w: 99 } }, uGaleDir: { value: { x: 0, y: -1, z: 1, w: 1 } } };
+/** A wave runs down the throw: blades are flattened as it passes, then spring back. */
+export function bendGrass({ x, y, z, yaw, range, halfAngle }) {
+  Object.assign(gale.uGaleAt.value, { x, y, z, w: 0 });
+  Object.assign(gale.uGaleDir.value, { x: -Math.sin(yaw), y: -Math.cos(yaw), z: range, w: Math.cos(halfAngle) });
+}
 // Where blades may grow: the hub's open ground, clear of paving, the water and the tower.
 export function grassGrows(x, z) {
   if (Math.hypot(x, z) > LAWN_END) return false;
@@ -59,13 +66,13 @@ export function createMeadow({ scene, world, player, isLow }) {
   const { hash, noise, chunks, biomeAt } = world;
   const root = new THREE.Group(); root.name = 'Tower meadow'; scene.add(root);
   const shape = clump(hash), tiles = new Map(), pool = [];
-  const shared = { uMeadowTime: { value: 0 }, uFeet: { value: new THREE.Vector3() }, uReach: { value: 42 }, uDry: lawnDry };
+  const shared = { uMeadowTime: { value: 0 }, uFeet: { value: new THREE.Vector3() }, uReach: { value: 42 }, uDry: lawnDry, ...gale };
   const material = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, shared);
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>
 attribute float aTip, aPetal; attribute vec4 aSpot; attribute vec4 aLook; attribute float aBloom;
-uniform float uMeadowTime, uReach; uniform vec3 uFeet;
+uniform float uMeadowTime, uReach; uniform vec3 uFeet; uniform vec4 uGaleAt, uGaleDir;
 varying vec4 vBlade; varying vec3 vRoot; varying float vBloom, vPetal, vShade;${PATCH_GLSL}
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
 #include <packing>
@@ -85,8 +92,15 @@ float wind = 0.05 + 0.17 * gust * gust + 0.03 * sin(uMeadowTime * 4.3 + rootAt.x
 transformed.xz += vec2(0.83, 0.56) * wind * aTip * aTip * size;
 float press = (1.0 - smoothstep(0.25, 1.0, gap)) * step(abs(rootAt.y - uFeet.y), 1.2);
 transformed.xz += normalize(away + 1e-4) * press * 0.34 * aTip; transformed.y *= 1.0 - press * 0.6;
+float blown = 0.0;
+if (uGaleAt.w < 3.0) {
+  vec2 from = rootAt.xz - uGaleAt.xz; float d = max(length(from), 1e-3), since = uGaleAt.w - d / (uGaleDir.z * 2.0); // the wave takes half a second
+  float inside = (1.0 - smoothstep(uGaleDir.z * 0.7, uGaleDir.z, d)) * smoothstep(uGaleDir.w - 0.12, uGaleDir.w + 0.06, dot(from / d, uGaleDir.xy));
+  blown = inside * smoothstep(0.0, 0.12, since) * exp(-max(since, 0.0) * 2.4) * (0.8 + 0.2 * cos(since * 12.0)) * step(abs(rootAt.y - uGaleAt.y), 7.0);
+  transformed.xz += from / d * blown * 0.55 * aTip * size; transformed.y *= 1.0 - blown * 0.6;
+}
 transformed += aSpot.xyz;
-vBlade = vec4(rootAt.xz, aTip, gust); vRoot = aLook.rgb * meadowTint(rootAt.xz); vBloom = aBloom; vPetal = aPetal;
+vBlade = vec4(rootAt.xz, aTip, gust + blown * 1.6); vRoot = aLook.rgb * meadowTint(rootAt.xz); vBloom = aBloom; vPetal = aPetal;
 // One shadow lookup per clump, not a soft lookup on every blade pixel: that was most of the grass's cost.
 vShade = 1.0;
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
@@ -153,7 +167,7 @@ vec4 diffuseColor = vec4( blade, opacity );`)
     /** dry (0..1): how far chaos has scorched the lawn. */
     update(dt, dry) {
       const low = isLow(), reach = low ? 21 : 42, { x, y, z } = player.position;
-      shared.uMeadowTime.value += dt; shared.uDry.value = dry; shared.uReach.value = reach;
+      shared.uMeadowTime.value += dt; gale.uGaleAt.value.w += dt; shared.uDry.value = dry; shared.uReach.value = reach;
       shared.uFeet.value.set(x, y - 2.05, z); // the player's position is 2.05 m above their feet
       const wanted = [];
       if (Math.hypot(x, z) < world.kingdomStart + reach) {

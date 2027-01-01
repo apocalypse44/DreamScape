@@ -1,3 +1,4 @@
+import { createSpellLook } from '../rendering/spells.js';
 import { createPerson, villagerColors } from '../rendering/person.js';
 import { createBeam } from '../controllers/flashback.js';
 import { createVeyrFight, VEYR_FIGHT } from '../models/veyrFight.js';
@@ -125,7 +126,7 @@ export function createFinaleArena({ scene, center, floor, toast = () => {} }) {
   let veyr, morcant, sile, neris, crown, crownPieces = [], wedges = [], fragments = [], anchorMeshes = [], tetherMeshes = [], kingdomMeshes = [], drainBeams = [], elowen, elowenBody, elowenAura, elowenPose = '', elowenBeam, chains, glyphTex;
   let glyphPool = [], lanceTips = [], markPool = [], thrallPool = [], stringBeams = [], sweepGlow, bladeLane, greatBlade, firePortals = [], chainHeads = [], palmSigils = [], wisps, wispPos, sun, sunLight, rift, riftState, bursts, flash, keyLight, book, sky, rings = [], hollowGroup, upperGroup, rootBeams = [];
   let gateFrame, gatePortal, gateState, supportMeshes = [], supportBeams = [], mGates = [], boneSpears = [], rushLane, lanes = [], spikePool = [], sweepRing, shardMeshes = [], circle, routeBeams = [], spring, currentBeam, spiritBall, sealCore, siphonBeam, threadBeam, claimBeams = [], stuckSpear, frozenSpike;
-  let lancePool = [], wardMesh, wallPool, galeMesh;
+  let spells;
   const daylight = [], camPos = new T.Vector3(), camLook = new T.Vector3(), look = new T.Vector3(), tmpA = new T.Vector3(), tmpB = new T.Vector3();
 
   function build() {
@@ -193,15 +194,7 @@ export function createFinaleArena({ scene, center, floor, toast = () => {} }) {
     sweepRing = add(new T.RingGeometry(.85, 1, 64), glow(CRIMSON, 0), 0, 0, 0); sweepRing.rotation.x = -Math.PI / 2;
     sealCore = add(new T.OctahedronGeometry(.32, 0), std(GOLD, { emissive: lin(GOLD), emissiveIntensity: 2.5 }), 0, 0, 0); sealCore.visible = false;
     // --- The traveller's spells, with Refraction ---
-    for (let i = 0; i < 9; i++) {
-      const l = new T.Group(); l.visible = false; group.add(l);
-      l.add(new T.Mesh(new T.SphereGeometry(.26, 12, 8), glow(0xfff1c0)), new T.Mesh(new T.SphereGeometry(.55, 12, 8), glow(FLAME, .45, { blending: T.AdditiveBlending })));
-      const tail = new T.Mesh(new T.ConeGeometry(.42, 2, 10), glow(FLAME, .35, { blending: T.AdditiveBlending })); tail.geometry.rotateX(-Math.PI / 2); tail.geometry.translate(0, 0, -1.1); l.add(tail); lancePool.push(l);
-    }
-    wardMesh = add(new T.IcosahedronGeometry(1.6, 1), new T.MeshStandardMaterial({ color: lin(TIDE), emissive: lin(TIDE), emissiveIntensity: .5, transparent: true, opacity: .3, roughness: .1, depthWrite: false, flatShading: true }), 0, 0, 0);
-    wallPool = new T.Group(); wallPool.visible = false; group.add(wallPool); { const rock = std(0x8a7f6c);
-      for (let r = 0; r < 7; r++) { const m = add(new T.DodecahedronGeometry(.62, 0), rock, 0, .7, 0, wallPool); m.scale.set(1.1, 1.3, .8); m.rotation.y = r * 1.3; const sp = add(new T.ConeGeometry(.18, 1.2, 5), std(0xd9e4ff, { emissive: lin(0x9fd8ff), emissiveIntensity: .8 }), 0, 1.4, 0, m); sp.userData.spike = true; } }
-    galeMesh = add(new T.RingGeometry(.6, 8, 32, 1, -Math.PI / 2 - .85, 1.7), glow(0xdff6ff, 0), 0, 0, 0); galeMesh.geometry.rotateX(-Math.PI / 2);
+    spells = createSpellLook({ scene, parent: group, range: 8, arc: 1.7, stone: 0x6a639c, chaosFlames: SIGIL });
     // --- The Hollow ---
     raise(hollowGroup, hollowGlass(12), C.x, hollowFloor, C.z);
     add(new T.PlaneGeometry(9, 9), glyphMat(VIOLET, .25), C.x, hollowFloor + .02, C.z, hollowGroup).rotation.x = -Math.PI / 2;
@@ -500,11 +493,7 @@ export function createFinaleArena({ scene, center, floor, toast = () => {} }) {
       }
       // ---- the traveller's spells and Refraction ----
       const sp = rm ? rs.spells : s.spells, chaos = chaosOn;
-      lancePool.forEach((l, i) => { const ln = sp.lances[i]; l.visible = Boolean(ln); if (!ln) return; l.position.set(ln.x, ln.y, ln.z); l.lookAt(ln.x + ln.vx, ln.y + ln.vy, ln.z + ln.vz); const c = ln.chaos ? SIGIL[i % 4] : FLAME; l.children[1].material.color.set(c).convertSRGBToLinear(); l.children[2].material.color.copy(l.children[1].material.color); });
-      wardMesh.visible = sp.ward > 0; if (wardMesh.visible) { wardMesh.position.set(pp.x, pp.y - .9, pp.z); wardMesh.rotation.y += dt * (sp.wardChaos ? 2 : .3); wardMesh.material.color.set(sp.wardChaos ? 0xeaf4ff : TIDE).convertSRGBToLinear(); wardMesh.material.emissive.set(sp.wardChaos ? SIGIL[Math.floor(t * 6) % 4] : TIDE).convertSRGBToLinear(); }
-      const w = sp.walls[0]; wallPool.visible = Boolean(w);
-      if (w) { const rise = Math.min(1, (6 - w.t) / .2), sink = Math.min(1, w.t / .4), fl = rm || !isBroken ? floor : hollowFloor; wallPool.position.set(w.x, fl - 2.2 * (1 - rise * sink), w.z); wallPool.rotation.y = w.yaw + Math.PI / 2; wallPool.children.forEach((m2, r) => { m2.position.x = (r - 3) / 6 * (w.half * 2 - .8); m2.children[0].visible = w.spikes; }); }
-      galeMesh.visible = Boolean(sp.gale); if (sp.gale) { galeMesh.position.set(sp.gale.x, (rm || !isBroken ? floor : hollowFloor) + .3, sp.gale.z); galeMesh.rotation.y = sp.gale.yaw; const k = sp.gale.t / .45; galeMesh.material.opacity = .6 * (1 - k); galeMesh.scale.setScalar(sp.gale.pull ? 1.4 - k * .9 : .6 + k * 1.2); galeMesh.material.color.set(sp.gale.pull ? SIGIL[Math.floor(t * 8) % 4] : 0xdff6ff).convertSRGBToLinear(); } // Refraction: the pull runs inward, in prism colours
+      spells.show(sp, { floor: rm || !isBroken ? floor : hollowFloor, player, dt });
       // ---- Veyr ----
       const veyrOn = !rm || claim > 3;
       const F = V.fate, ct = !rm && s.phase === 'clashShot' ? s.time : -1, gone = ['calm', 'ending', 'done'].includes(s.phase) || ct >= F.ash;

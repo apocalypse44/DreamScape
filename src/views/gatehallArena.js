@@ -1,3 +1,4 @@
+import { createSpellLook } from '../rendering/spells.js';
 import { createPerson } from '../rendering/person.js';
 import { createBeam } from '../controllers/flashback.js';
 import { createMorcantFight, MORCANT_FIGHT } from '../models/morcantFight.js';
@@ -71,7 +72,7 @@ export function createGatehall({ scene, center, floor, toast = () => {}, obstacl
     contains: (x, z, pad = 0) => group.visible && Math.hypot(x - C.x, z - C.z) < R + 1 + pad }]; // only while the hall exists
 
   let built = false, morcant = null, aura, shieldMesh, fists = [], pillars = [], portal, bursts, flash, overhead, fire, sky, voice = null, hud = null;
-  let spearGates = [], spearPool = [], spiderPool = [], spikePool = [], lane, groveMarks = [], claw, jaw, lancePool = [], wallPool = [], ward, gale, lanceLight;
+  let spearGates = [], spearPool = [], spiderPool = [], spikePool = [], lane, groveMarks = [], claw, jaw, spells, lanceLight;
   let lastPose = '', shake = 0, saved = null, haveShot = false, exitCam = null, baseFov = null;
   const camPos = new T.Vector3(), camLook = new T.Vector3(), chest = new T.Vector3(), look = new T.Vector3();
   const daylight = []; // the page's sun and sky light, dimmed inside the void
@@ -121,20 +122,8 @@ export function createGatehall({ scene, center, floor, toast = () => {}, obstacl
     add(new T.CircleGeometry(M.maw.radius, 40), glow(0x120a22, .85), 0, 0, 0, jaw).rotation.x = -Math.PI / 2;
     for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, t = add(new T.ConeGeometry(.2, 1.3, 5), bone, Math.sin(a) * M.maw.radius, 0, Math.cos(a) * M.maw.radius, jaw); t.userData.a = a; }
     // --- The traveller's runes ---
-    for (let i = 0; i < 6; i++) {
-      const l = new T.Group(); l.visible = false; group.add(l);
-      l.add(new T.Mesh(new T.SphereGeometry(.28, 12, 8), glow(0xfff1c0)), new T.Mesh(new T.SphereGeometry(.6, 12, 8), glow(FLAME, .45, { blending: T.AdditiveBlending })));
-      const tail = new T.Mesh(new T.ConeGeometry(.45, 2.2, 10), glow(FLAME, .35, { blending: T.AdditiveBlending })); tail.geometry.rotateX(-Math.PI / 2); tail.geometry.translate(0, 0, -1.2); l.add(tail);
-      lancePool.push(l);
-    }
     lanceLight = new T.PointLight(lin(FLAME), 0, 10); group.add(lanceLight);
-    for (let i = 0; i < 1; i++) { // a jagged row of five rocks, low enough to see over
-      const w = new T.Group(); w.visible = false; group.add(w); const rock = std(0x8a7f6c);
-      for (let r = 0; r < 5; r++) { const h = 1.4 + ((r * 7) % 5) * .14, m = add(new T.DodecahedronGeometry(.62, 0), rock, (r - 2) * .2, h / 2, 0, w); m.scale.set(1.15, h / 1.2, .8); m.rotation.y = r * 1.3; m.castShadow = true; }
-      wallPool.push(w);
-    }
-    ward = add(new T.SphereGeometry(1.5, 20, 14), new T.MeshStandardMaterial({ color: lin(TIDE), emissive: lin(TIDE), emissiveIntensity: .4, transparent: true, opacity: .3, roughness: .1, depthWrite: false }), 0, 0, 0);
-    gale = add(new T.RingGeometry(.6, M.spells.wind.range, 32, 1, -Math.PI / 2 - M.spells.wind.arc / 2, M.spells.wind.arc), glow(0xdff6ff, 0), 0, 0, 0); gale.geometry.rotateX(-Math.PI / 2);
+    spells = createSpellLook({ scene, parent: group, range: M.spells.wind.range, arc: M.spells.wind.arc, stone: 0x6d5f88 });
     bursts = createBursts(group); flash = createFlash(group);
     scene.traverse(o => { if ((o.isHemisphereLight || o.isDirectionalLight) && o !== dim) daylight.push([o, o.intensity]); });
   }
@@ -455,14 +444,9 @@ export function createGatehall({ scene, center, floor, toast = () => {}, obstacl
         v.body.scale.y += ((st.hp > 0 ? 1 : .4) - v.body.scale.y) * Math.min(1, dt * 6);
         v.beam.set(v.at, chest, lit && s.shield ? .5 + .4 * kk : 0);
       });
-      // Runes: lances, the wall, the ward around the traveller, the gale's fan.
-      lancePool.forEach((l, i) => { const ln = s.lances[i]; l.visible = Boolean(ln); if (!ln) return; place(l, ln.x, ln.y, ln.z); l.lookAt(ln.x + ln.vx, ln.y + ln.vy, ln.z + ln.vz);
-        const c = ln.chaos ? CRIMSON : FLAME; l.children[1].material.color.set(c).convertSRGBToLinear(); l.children[2].material.color.copy(l.children[1].material.color); l.children[1].scale.setScalar(1 + .15 * Math.sin(now * .05)); });
+      // Runes.
       lanceLight.intensity = s.lances.length ? 2 : 0; if (s.lances.length) place(lanceLight, s.lances[0].x, s.lances[0].y, s.lances[0].z);
-      wallPool.forEach((w, i) => { const wl = s.walls[i]; w.visible = Boolean(wl); if (!wl) return; const rise = Math.min(1, (M.spells.earth.last - wl.t) / .2), sink = Math.min(1, wl.t / .4);
-        place(w, wl.x, floor - 2.2 * (1 - rise * sink), wl.z); w.rotation.y = wl.yaw; w.children.forEach((m, r) => { m.position.x = (r - 2) / 4 * (wl.half * 2 - 1); }); }); // rises in .2 s, sinks in the last .4 s
-      ward.visible = s.ward > 0; if (ward.visible) { place(ward, pp.x, pp.y - .9, pp.z); ward.scale.setScalar(1 + .04 * Math.sin(now * .01)); ward.material.opacity = .18 + .2 * Math.min(1, s.ward); }
-      gale.visible = Boolean(s.gale); if (s.gale) { place(gale, s.gale.x, floor + .3, s.gale.z); gale.rotation.y = s.gale.yaw; gale.material.opacity = .6 * (1 - s.gale.t / .45); gale.scale.setScalar(.6 + s.gale.t * 1.2); }
+      spells.show(s, { floor, player, dt });
       portal.material.uniforms.uTime.value += dt; portal.material.uniforms.uShow.value = s.gate;
       forgeStep(s, pp, dt);
       bursts.update(dt); flash.update(dt);

@@ -1,15 +1,18 @@
 // Draws the open world's wind magic (models/wildMagic.js): the gale, each place it acts on (piles, vents, bells, fire urns,
 // dandelion clock, prism vane, quiet cairns) and the lost pages. All shapes are built in code: nothing to download.
 import { Burst, sfx } from './fx.js';
-import { SITES, VANE, VENT } from '../models/wildMagic.js';
+import { airColor, createGust } from './gust.js';
+import { bendGrass } from './meadow.js';
+import { GALE, SITES, VANE, VENT } from '../models/wildMagic.js';
 
 const paint = hex => new THREE.Color(hex).convertSRGBToLinear(); // the renderer outputs sRGB
-const LEAVES = 150, STREAKS = 70, DRAFT = 60, SEED_COUNT = 90, TRAIL = 40;
+const LEAVES = 150, DRAFT = 60, SEED_COUNT = 90, TRAIL = 40;
 const FAR = 120; // past this a place is hidden and not updated
 const PILE = {
   leaves: [0xc9682a, 0xd99a35, 0xa8442a, 0x8c7a35], petals: [0xc8324a, 0xe0607a, 0xf2a0ae, 0x9c1f3a],
   sand: [0xd9b26a, 0xc79a50, 0xe8cb8c, 0xb3863f], ash: [0x6d7280, 0x8e95a6, 0x4d5260, 0xb9c0d0],
 };
+const DUST = { hub: 0xc9c7a0, clover: 0xb9c79a, heart: 0xe6c3bd, diamond: 0xe0bd80, spade: 0xa9afc0 }; // what a gale lifts off the ground
 const TRAILS = { hub: 0xc9fff4, clover: 0xa8f07a, heart: 0xff9db0, diamond: 0xffe08a, spade: 0xc3b4ff };
 
 function pageTexture() {
@@ -230,23 +233,10 @@ export function createWildMagicView({ scene, model, groundAt }) {
   }));
   const pickup = new Burst(scene, { color: 0xffe9a0, count: 70, speed: [1, 4], up: [2, 6], life: 1.1, systems: 2 });
 
-  // The gale: streaks that spiral out along the throw. A soft, silent one shows which way the wind leans (lean below).
-  const streaks = () => ({ mesh: points(STREAKS, 0xd6fff6, .2), t: 1, seconds: .55, x: 0, y: 0, z: 0, yaw: 0, range: 13, spread: .6, strength: 1 });
-  const thrown = streaks(), leaning = streaks(); root.add(thrown.mesh, leaning.mesh);
-  leaning.mesh.material.size = .13; leaning.seconds = 2.4; leaning.strength = .55;
-  const galeSeed = Array.from({ length: STREAKS }, () => [Math.random() * 2 - 1, Math.random() * 6.3, .4 + Math.random() * .6]);
-  function blow(gale, dt) {
-    gale.t = Math.min(1, gale.t + dt / gale.seconds); gale.mesh.visible = gale.t < 1;
-    if (!gale.mesh.visible) return;
-    const g = gale.mesh.geometry.attributes.position.array;
-    galeSeed.forEach(([side, phase, speed], i) => {
-      const d = gale.range * gale.t * speed, a = gale.yaw + side * gale.spread, swirl = .25 + d * .05;
-      g[i * 3] = gale.x - Math.sin(a) * d + Math.cos(phase + d) * swirl;
-      g[i * 3 + 1] = gale.y + Math.sin(phase + d) * swirl;
-      g[i * 3 + 2] = gale.z - Math.cos(a) * d + Math.sin(phase + d * .7) * swirl;
-    });
-    gale.mesh.geometry.attributes.position.needsUpdate = true; gale.mesh.material.opacity = (1 - gale.t) * gale.strength;
-  }
+  // The gale. Two, taken in turn: a gust outlives the cooldown. A soft, silent one shows which way the wind leans (lean below).
+  const gales = [createGust({ groundAt }), createGust({ groundAt })]; let nextGale = 0, land = 'hub';
+  const leaning = createGust({ groundAt, ribbons: 6, seconds: 2.4, strength: .7, dust: false });
+  root.add(gales[0].root, gales[1].root, leaning.root);
   // A region with every page found: the wind follows a sprint there, in that kingdom's colour (the Tower's, everywhere).
   const trail = points(TRAIL, 0xc9fff4, .14); scene.add(trail);
   const trailAge = new Float32Array(TRAIL).fill(1); let trailNext = 0, trailClock = 0;
@@ -256,16 +246,18 @@ export function createWildMagicView({ scene, model, groundAt }) {
     root, colliders,
     /** What a gale touched (model.cast's result): the throw, the leaves, the bells. */
     cast(from, yaw, result) {
-      Object.assign(thrown, { t: 0, x: from.x, y: from.y - .7, z: from.z, yaw, range: result.range, spread: result.strong ? 1.1 : .5 });
-      thrown.mesh.material.color.set(result.strong ? 0xffb3a0 : 0xd6fff6);
+      const { strong, range } = result;
+      gales[nextGale].blow({ x: from.x, y: from.y - .7, z: from.z, yaw, range, spread: strong ? 1.1 : .5, color: airColor(scene, strong ? 0xffd2c4 : 0xffffff), dustColor: airColor(scene, DUST[land] ?? DUST.hub, .25), wild: strong ? 1 : 0 });
+      bendGrass({ x: from.x, y: from.y - 2.05, z: from.z, yaw, range, halfAngle: (strong ? GALE.chaos : GALE.calm).halfAngle });
+      nextGale = 1 - nextGale;
       sfx.gale(result.strong);
       for (const hit of result.hit) views.find(v => v.id === hit.site).struck?.(hit, yaw);
     },
     /** A breath of wind from the traveller toward `to`: silent, slow, and only a hint. */
-    lean(from, to) { Object.assign(leaning, { t: 0, x: from.x, y: from.y - 1, z: from.z, yaw: Math.atan2(-(to.x - from.x), -(to.z - from.z)), range: 16, spread: .22 }); },
+    lean(from, to) { leaning.blow({ x: from.x, y: from.y - 1, z: from.z, yaw: Math.atan2(-(to.x - from.x), -(to.z - from.z)), range: 16, spread: .22, color: airColor(scene, 0xffffff) }); },
     taken(at) { pickup.fire(at); sfx.pickup(); },
     update(dt, player, terrainVersion, sprinting, region) {
-      time += dt; pickup.update(dt);
+      time += dt; land = region; pickup.update(dt);
       const p = trail.geometry.attributes.position.array, own = model.region(region).complete; let live = false;
       if ((own || model.region('hub').complete) && sprinting && (trailClock += dt) > .04) {
         trailClock = 0; trailAge[trailNext] = 0; trail.material.color.set(TRAILS[own ? region : 'hub']);
@@ -275,7 +267,7 @@ export function createWildMagicView({ scene, model, groundAt }) {
       for (let i = 0; i < TRAIL; i++) { trailAge[i] += dt; if (trailAge[i] < 1) { p[i * 3 + 1] += dt * .6; live = true; } else p[i * 3 + 1] = -999; }
       trail.visible = live; trail.material.opacity = .7; if (live) trail.geometry.attributes.position.needsUpdate = true;
 
-      blow(thrown, dt); blow(leaning, dt);
+      for (const gust of [...gales, leaning]) gust.update(dt);
       for (const v of views) {
         v.group.visible = Math.hypot(player.position.x - v.site.x, player.position.z - v.site.z) < FAR;
         if (!v.group.visible) continue;
@@ -291,6 +283,6 @@ export function createWildMagicView({ scene, model, groundAt }) {
         paper.material.opacity = page.show; beam.material.opacity = .16 * page.show;
       }
     },
-    reset() { thrown.t = leaning.t = 1; for (const v of views) { v.version = null; v.reset?.(); } },
+    reset() { for (const gust of [...gales, leaning]) gust.stop(); for (const v of views) { v.version = null; v.reset?.(); } },
   };
 }

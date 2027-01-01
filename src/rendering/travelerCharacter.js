@@ -1,3 +1,5 @@
+import { NOISE, airColor } from './gust.js';
+import { createPuffs } from './sparks.js';
 import { addOutline, addRim } from './outline.js';
 import { loadModel } from './models.js';
 import { createTravelerMotion } from '../models/travelerMotion.js';
@@ -114,7 +116,15 @@ export function createTravelerCharacter({ scene, state, player, surfaceAt, terra
   let slideLean = 0, descent = 0, lastFeet = player.position.y; // the slide pose and the feet's measured descent
   let rootMotion = {}, modelScale = 1, clock = 0, drawn = false, face = null, faceOverride = null, faceOverrideTime = 0, expression = 'neutral';
   const capeState = { pitch: .1, pitchV: 0, roll: 0, rollV: 0, lastHeading: heading };
-  const trail = createTrail(scene);
+  // Dust off the ground: a roll's push and its shoulder, and a landing from any real height.
+  function kickDust(dt, roll, landed) {
+    dust.update(dt);
+    const color = () => airColor(scene, 0xb3a27a, .15), at = { x: player.position.x, y: player.position.y - 1.95, z: player.position.z };
+    if (roll && !rolling) dust.puff(at, { color: color(), n: 7, spread: 1.3, rise: .7, size: .55, life: .7, strength: .55, go: { x: -Math.sin(heading) * 1.5, z: -Math.cos(heading) * 1.5 } });
+    if (landed && falling < -7) dust.puff(at, { color: color(), n: 10, spread: 2.6, rise: .4, size: .55, life: .65, strength: Math.min(.7, -falling * .04) });
+    rolling = roll; falling = player.grounded ? 0 : player.velocity.y;
+  }
+  const trail = createTrail(scene), dust = createPuffs(scene, 32); let rolling = false, falling = 0;
   const ready = loadModel('src/assets/traveler.glb', 2.05).then(asset => {
     model = asset.object; lean.add(model);
     const ramp = new THREE.DataTexture(new Uint8Array([105, 105, 105, 185, 185, 185, 255, 255, 255]), 3, 1, THREE.RGBFormat);
@@ -296,41 +306,52 @@ export function createTravelerCharacter({ scene, state, player, surfaceAt, terra
       placeFeet(dt, !acting || combat.clip === 'block' || combat.clip === 'combatIdle');
       castArms(dt, acting ? null : castAt, state.swarmGesture || 'attract');
       swingArms(dt, hook);
-      if (combat?.trail && sword) { root.updateMatrixWorld(true); trail.push(sword); } else trail.fade(dt);
+      if (combat?.trail && sword) { root.updateMatrixWorld(true); trail.push(sword, dt); } else trail.fade(dt);
+      kickDust(dt, combat?.clip === 'roll', pose.landed);
     },
   };
 }
 
-// A short ribbon between the sword's guard and tip over the last few frames.
-function createTrail(scene, length = 14) {
-  const positions = new Float32Array(length * 2 * 3), alphas = new Float32Array(length * 2);
+// The cut: a brushed sheet of light between the sword's guard and tip over the last fifth of a second.
+function createTrail(scene, length = 36) {
+  const LAST = .2, positions = new Float32Array(length * 2 * 3), cuts = new Float32Array(length * 2 * 2), ages = new Float32Array(length);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geometry.setAttribute('alpha', new THREE.BufferAttribute(alphas, 1));
+  geometry.setAttribute('cut', new THREE.BufferAttribute(cuts, 2)); // age 0..1, and 0 at the guard to 1 at the tip
   const index = []; for (let i = 0; i < length - 1; i++) { const a = i * 2; index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   geometry.setIndex(index);
+  const uniforms = { strength: { value: 0 } };
   const material = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    uniforms: { color: { value: new THREE.Color(0xa47dff) } },
-    vertexShader: 'attribute float alpha; varying float vAlpha; void main(){ vAlpha = alpha; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform vec3 color; varying float vAlpha; void main(){ gl_FragColor = vec4(mix(vec3(1.0), color, 0.35 + 0.65 * (1.0 - vAlpha)), vAlpha * 0.6); }',
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms,
+    vertexShader: 'attribute vec2 cut; varying vec2 vCut; void main(){ vCut = cut; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float strength; varying vec2 vCut;
+${NOISE}
+void main() {
+  float age = vCut.x, reach = vCut.y, brush = noise(vec2(age * 2.5, reach * 16.0)) * 0.6 + noise(vec2(age * 4.0 + 5.0, reach * 34.0)) * 0.4;
+  float body = smoothstep(0.1 + 0.55 * age, 1.0, reach) * smoothstep(age * 0.75, age * 0.75 + 0.3, brush + 0.12); // thins to hairs as it ages
+  float edge = smoothstep(0.86, 0.97, reach) * (1.0 - age);
+  gl_FragColor = vec4(mix(vec3(0.30, 0.20, 0.95), vec3(1.5, 1.45, 1.6), clamp(edge + 0.25 * (1.0 - age), 0.0, 1.0)), (body * 0.8 + edge * 0.4) * (1.0 - age) * strength);
+  #include <tonemapping_fragment>
+  #include <encodings_fragment>
+}`,
   });
   const mesh = new THREE.Mesh(geometry, material); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 5; scene.add(mesh);
   const base = new THREE.Vector3(), tip = new THREE.Vector3(); let count = 0, strength = 0;
-  function refresh() {
-    for (let i = 0; i < length; i++) { const a = i < count ? (1 - i / length) * .8 * strength : 0; alphas[i * 2] = a * .15; alphas[i * 2 + 1] = a; }
-    geometry.attributes.alpha.needsUpdate = true; mesh.visible = count > 1 && strength > .02;
+  function refresh(dt) {
+    for (let i = 0; i < length; i++) { ages[i] = i < count ? ages[i] + dt : LAST; const age = Math.min(1, ages[i] / LAST); cuts.set([age, 0, age, 1], i * 4); }
+    geometry.attributes.cut.needsUpdate = true; uniforms.strength.value = strength; mesh.visible = count > 1 && strength > .02;
   }
   return {
-    push(sword) {
-      positions.copyWithin(6, 0, (length - 1) * 6);
+    push(sword, dt) {
+      positions.copyWithin(6, 0, (length - 1) * 6); ages.copyWithin(1, 0, length - 1); ages[0] = -dt;
       sword.localToWorld(base.set(0, .12, 0)); sword.localToWorld(tip.set(0, .9, 0));
       positions.set([base.x, base.y, base.z, tip.x, tip.y, tip.z], 0);
-      if (count === 0) for (let i = 1; i < length; i++) positions.copyWithin(i * 6, 0, 6);
-      count = Math.min(length, count + 1); strength = 1; geometry.attributes.position.needsUpdate = true; refresh();
+      count = Math.min(length, count + 1);
+      for (let i = count; i < length; i++) positions.copyWithin(i * 6, (count - 1) * 6, count * 6); // the unused end folds onto the oldest cut
+      strength = 1; geometry.attributes.position.needsUpdate = true; refresh(dt);
     },
-    fade(dt) { if (!count) return; strength *= Math.exp(-14 * dt); if (strength < .02) count = 0; refresh(); },
-    clear() { count = 0; strength = 0; refresh(); },
+    fade(dt) { if (!count) return; strength *= Math.exp(-9 * dt); if (strength < .02) count = 0; refresh(dt); },
+    clear() { count = 0; strength = 0; refresh(0); },
   };
 }
 
