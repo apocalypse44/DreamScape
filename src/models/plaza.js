@@ -7,7 +7,8 @@ export function plazaTerrain(x, z, original) {
   // Calm hills also need levelling: the existing chaos protection alone does
   // not make spawn flat. Include the shrine footing, then blend into the land.
   const weight = Math.max(1 - smooth(12, 21, Math.hypot(x, z)),
-    1 - smooth(6, 10, Math.hypot(x, z + 11)));
+    1 - smooth(6, 10, Math.hypot(x, z + 11)),
+    1 - smooth(10, 18, Math.hypot(x - 13, z + 12))); // east of the tower: the hound's stones rise and land here (houndChase.js)
   return original + (1.5 - original) * weight;
 }
 export const PLAZA_ROUTES = [

@@ -19,10 +19,9 @@ export class EmberSystem {
     positions.forEach((p, i) => this.embers.push(this._createShard(p, i)));
   }
 
-  setWorldVisible(visible) {
-    for (const ember of this.embers) {
-      if (ember.state === 'world') ember.group.visible = visible;
-    }
+  /** Only the ember in flight from the hound shows (index, or -1 for none); the others are still inside it. */
+  setWorldVisible(index) {
+    this.embers.forEach((ember, i) => { if (ember.state === 'world') { ember.group.visible = i === index; ember.beam.visible = false; } });
   }
 
   // Small mana core inside a four-leaf grimoire clover, over a thin magic-circle ring.

@@ -16,5 +16,8 @@
 #spellBar.chaos .spell{border-color:#ff5a6acc}#spellBar.chaos path{stroke:#ff6b84}
 @media(max-width:800px){#spellBar{right:12px;bottom:150px;gap:6px}#spellBar .spell{width:56px}}
 #spellBar[hidden]{display:none}
+/* Climbing keys (views/climbPrompt.js). */
+#climbPrompt{position:fixed;z-index:18;left:50%;bottom:84px;transform:translateX(-50%);display:flex;gap:18px;padding:9px 16px;border:1px solid #c9a55a88;border-radius:6px;background:rgba(10,18,20,.82);color:#f2e6c8;font:500 15px/1.4 Manrope,system-ui,sans-serif;pointer-events:none;white-space:nowrap}
+#climbPrompt[hidden]{display:none}#climbPrompt kbd{margin-right:8px;background:none;padding:2px 8px;border:1px solid #e3bb5f;border-radius:4px;color:#ffdf94;font:600 14px 'DM Mono',monospace}
 /* In the game: the arena HUD replaces the world HUD (the pause menu stays). */
 body.arena :is(.hud-top,.quest-goal,.swarm-panel,.compass,.movement-hint,#mapButton,#overlay,#chaosReadout,#helpButton,#helpPanel,.dialogue-box) { visibility:hidden; }

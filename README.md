@@ -11,8 +11,11 @@ restarts the whole story, so the scene can play again.
 
 The game saves itself every few seconds in the browser; the home screen then offers **Continue** and
 **New Game**. Links with `?start`, `?scene`, `?unlock` or `?playtest` never load or write a save.
-**Click** throws a gale. Seventeen lost pages are hidden: five around the Grimoire Tower, where your dog
-leads you to the nearest one in calm, and three in each kingdom, where the wind leans toward them.
+**Click** throws a gale. Seventeen lost pages are hidden: five around the Grimoire Tower and three in
+each kingdom. When you are calm, the wind leans toward the nearest one.
+
+The dog belongs to the Ember Hound's story. He walks with you around the Tower until he is cured, then stays there
+with the Shrine Keeper. He never goes to the kingdoms, and his curse wakes only on the Tower's land.
 
 After all three embers finish flying into the shrine, a second scene extinguishes
 the hound's fire and restores the dog. The shrine keeper explains the Triad's stolen
@@ -67,6 +70,27 @@ Escort Sera's water spirit along its visible A* route. Chaos reveals and energiz
 passage switches; calm down and press **E** at each spring checkpoint, then at the siphon core. The
 passages stay open, and a lost route makes the spirit wait rather than walk into a wall. Falls on the
 reef return you to your last safe landing. The Tide Sigil opens the Diamond chapter.
+
+## Movement lab: the Ember Hound chase
+
+**Movement Lab** on the home screen (and bottom left of the world map, **M**) opens `movement-lab.html`. Its first button,
+**Chase the Ember Hound**, is where the chase in the main story was built and can be practised. It starts on a copy of the
+tower plaza: chaos wakes the curse, and the hound's fire tears stones out of the ground in a spiral round the tower. When it
+is cured, the last stone carries you both back down. New moves:
+
+- **E** grabs a rough, ivied wall or a ledge within reach (nothing is grabbed by itself). Press it a little early, or keep it
+  down through a jump. Then **W**/**A**/**S**/**D** climb (**Shift** faster); from a ledge **W** pulls you up and **S** lets go; **Space** leaps to the wall behind, or sideways with **A**/**D**.
+- Jump along a smooth wall to run on it; **Space** leaps off.
+- **Space** again in the air is a **Gale dash**. **G** stirs chaos. **R** restarts; the developer showcase can start from any act.
+
+Rules: `src/models/houndChase.js` (course, hound, the change) and `src/models/parkour.js` (moves). Positions are in metres
+from the tower, sized to fit round the real one. Drawing: `src/views/houndChaseArena.js`, `src/rendering/chaseMasonry.js`.
+Tests: `tests/houndChase.test.mjs`.
+
+In the game (`src/controllers/emberChase.js`) the chase runs between the curse scene and the offering. The hound leads the
+player to the plaza, its fire tears the stones out of the ground round the Grimoire Tower, and each act gives one of the three
+embers. The last stone carries both back down, and the embers are offered to the Shrine Keeper. The climbing, wall runs and
+dash work only during the chase. A save made part-way keeps its embers. To go straight to it: `index.html?scene=hound-wake`.
 
 ## Requirements
 

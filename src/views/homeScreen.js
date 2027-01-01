@@ -49,6 +49,7 @@ export function mountHome({ params = new URLSearchParams(location.search), onNew
     fresh.onblur = () => { delete fresh.dataset.sure; fresh.textContent = 'New Game'; };
   }
   document.getElementById('homeLab').onclick = () => openLab();
+  document.getElementById('homeMovementLab').onclick = () => { location.href = 'movement-lab.html'; }; // for now: the workshop where new movement is tried
   const panel = document.getElementById('homeSettingsPanel'), toggle = document.getElementById('homeSettings');
   toggle.onclick = () => { panel.hidden = !panel.hidden; toggle.setAttribute('aria-expanded', String(!panel.hidden)); };
   for (const input of panel.querySelectorAll('[data-setting]')) {

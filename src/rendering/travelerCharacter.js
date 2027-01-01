@@ -81,6 +81,33 @@ export function createTravelerCharacter({ scene, state, player, surfaceAt, terra
     rope.position.copy(wrist); rope.scale.set(1, Math.max(.001, length), 1); rope.quaternion.setFromUnitVectors(up, aim.divideScalar(length || 1));
     ropeMap.repeat.set(1, Math.max(1, length * 9)); ropeGlow.repeat.copy(ropeMap.repeat); // the braid keeps its pitch however far the line reaches
   }
+  // Ledge grab (models/parkour.js): both hands hold the edge, and let go as the body comes over it.
+  let climbWeight = 0; const hold = new THREE.Vector3(), ledgeAt = new THREE.Vector3();
+  function climbArms(dt, climb) {
+    climbWeight += ((climb && climb.progress < .75 ? 1 : 0) - climbWeight) * (1 - Math.exp(-26 * dt));
+    if (climb) ledgeAt.set(climb.edge.x, climb.edge.y, climb.edge.z);
+    if (climbWeight < .01) return;
+    root.updateMatrixWorld(true); side.set(Math.cos(heading), 0, -Math.sin(heading));
+    for (const arm of arms) {
+      hold.copy(ledgeAt).addScaledVector(side, arm.sign * .26); arm.upper.getWorldPosition(shoulder);
+      poseArm(arm, aim.copy(hold).sub(shoulder).normalize(), climbWeight);
+    }
+  }
+  // Climbing a face: each hand and foot keeps its hold while the body passes it, then moves up to the next, in diagonal
+  // pairs. The rhythm comes from the metres climbed, so a still climber hangs still.
+  let gripWeight = 0, flat = 0; const face_ = { x: 0, z: 1, travelled: 0 };
+  function gripWall(dt, wall) {
+    if (wall?.mode === 'wall') { face_.x = wall.nx; face_.z = wall.nz; face_.travelled = wall.travelled; }
+    gripWeight += ((wall?.mode === 'wall' ? 1 : 0) - gripWeight) * (1 - Math.exp(-18 * dt)); if (gripWeight < .01) return;
+    root.updateMatrixWorld(true); side.set(-face_.z, 0, face_.x); // the climber's left, seen facing the wall
+    const reach = (limb, sign, offset, low, span, apart, out) => {
+      const c = (((face_.travelled / 1.3 + offset) % 1) + 1) % 1, k = c < .68 ? 1 - c / .68 : (c - .68) / .32, lift = c < .68 ? 0 : Math.sin(k * Math.PI) * .12;
+      goal.copy(root.position).addScaledVector(side, sign * apart); goal.y += low + span * k * k * (3 - 2 * k); goal.x -= face_.x * (out - lift); goal.z -= face_.z * (out - lift);
+      limb.ankle.getWorldPosition(foot); goal.lerp(foot, 1 - gripWeight); solve(limb);
+    };
+    for (const arm of arms) { reach({ thigh: arm.upper, calf: arm.fore, ankle: arm.hand }, arm.sign, arm.sign > 0 ? 0 : .5, 1.42, .5, .3, .36); arm.hand.getWorldPosition(wrist); arm.finger.getWorldPosition(knuckle); aimBone(arm.hand, wrist, knuckle, aim.copy(up).addScaledVector(side, -arm.sign * .15).normalize(), gripWeight); }
+    legs.forEach((leg, i) => reach(leg, i ? -1 : 1, i ? 0 : .5, .14, .46, .2, .3));
+  }
   function aimBone(bone, from, to, goal, weight) { turn.setFromUnitVectors(to.sub(from).normalize(), goal); rotate(bone, turn.slerp(rotation.identity(), 1 - weight)); }
   function castArms(dt, castAt, gesture) {
     castTime += dt;
@@ -154,6 +181,7 @@ export function createTravelerCharacter({ scene, state, player, surfaceAt, terra
       if (ONE_SHOTS.includes(clip.name) || clip.name in (rootMotion || {}) || ['roll', 'block', 'hit', 'death', 'knockback'].includes(clip.name)) { action.setLoop(THREE.LoopOnce); action.clampWhenFinished = true; }
       action.play().setEffectiveWeight(0); action.enabled = false; actions.set(clip.name, action);
     }
+    lean.quaternion.identity(); lean.position.set(0, 0, 0); // measure upright: a body still turning as it loads gave a wrong sole height, and knees bent for good
     root.updateMatrixWorld(true);
     for (const side of ['l', 'r']) {
       const thigh = model.getObjectByName(`thigh_${side}`), calf = model.getObjectByName(`calf_${side}`), ankle = model.getObjectByName(`foot_${side}`);
@@ -247,17 +275,17 @@ export function createTravelerCharacter({ scene, state, player, surfaceAt, terra
       if (dt > 0) { const drop = Math.max(0, (lastFeet - player.position.y) / dt); descent += (Math.min(drop, 30) - descent) * (1 - Math.exp(-12 * dt)); }
       lastFeet = player.position.y;
       const onTerrain = !terrainAt || Math.abs(player.position.y - 2.05 - terrainAt(player.position.x, player.position.z)) < 0.5;
-      const pose = motion.update(dt, { speed, grounded: player.grounded, verticalSpeed: player.velocity.y, crouching: state.crouching, casting: castAt ? state.swarmGesture || 'attract' : false, inFlight: player.inFlight, armed: Boolean(combat?.drawn), descent: onTerrain ? descent : 0 });
+      const wall = hook?.wall, pose = motion.update(dt, { speed, grounded: player.grounded || wall?.mode === 'run', verticalSpeed: player.velocity.y, crouching: state.crouching, casting: castAt ? state.swarmGesture || 'attract' : false, inFlight: player.inFlight, armed: Boolean(combat?.drawn), descent: onTerrain ? descent : 0 });
       const acting = Boolean(combat?.clip && actions.has(combat.clip));
       const swinging = hook?.phase === 'swing', flipping = hook?.phase === 'fly' && hook.flip < 1;
-      name = acting ? combat.clip : swinging ? 'swinging' : flipping ? 'flipping' : pose.name;
+      name = hook?.climb || wall?.mode === 'wall' ? 'climbing' : wall ? 'wall running' : acting ? combat.clip : swinging ? 'swinging' : flipping ? 'flipping' : pose.name;
       const nextLabel = failed ? 'Traveller unavailable' : `TPP · Traveller · ${name}`;
       if (status && nextLabel !== label) { status.textContent = nextLabel; label = nextLabel; }
       root.visible = Boolean(mixer) && !state.memory && cameraDistance > .65;
       root.position.copy(player.position); root.position.y -= 2.05;
       // Casting (wisps, spells, the chest grab) turns the body to what it casts at, even while moving: the hands
       // follow the body, so facing anywhere else bent the arms toward the camera's aim instead.
-      const target = state.cinematic ? state.cinematicYaw ?? heading : acting ? combat.facing
+      const target = state.cinematic ? state.cinematicYaw ?? heading : hook?.climb ? hook.climb.facing : wall ? wall.facing : acting ? combat.facing
         : castAt ? Math.atan2(castAt.x - player.position.x, castAt.z - player.position.z)
         : speed > .15 ? Math.atan2(player.velocity.x, player.velocity.z) : heading;
       const difference = Math.atan2(Math.sin(target - heading), Math.cos(target - heading));
@@ -276,7 +304,8 @@ export function createTravelerCharacter({ scene, state, player, surfaceAt, terra
       hang.slerp(hangGoal, 1 - Math.exp(-10 * dt));
       const spin = flipping ? Math.PI * 2 * (1 - (1 - hook.flip) ** 3) : 0; // one forward somersault, eased out
       bank += ((acting ? 0 : THREE.MathUtils.clamp(-difference * .09, -.12, .12)) - bank) * (1 - Math.exp(-10 * dt)); // lean into turns
-      lean.quaternion.copy(hang).multiply(roll.setFromAxisAngle(Z, bank)).multiply(pitch.setFromAxisAngle(X, tilt + spin + slideLean));
+      flat += ((wall?.mode === 'run' ? wall.side * .5 : 0) - flat) * (1 - Math.exp(-12 * dt)); // running along a wall: feet to the stone, head away from it
+      lean.quaternion.copy(hang).multiply(roll.setFromAxisAngle(Z, bank + flat)).multiply(pitch.setFromAxisAngle(X, tilt + spin + slideLean));
       lean.position.copy(waist).sub(direction.copy(waist).applyQuaternion(lean.quaternion)); // pivot at the waist, not the feet
       holdSword(Boolean(combat?.drawn));
       if (!mixer || !root.visible) { trail.clear(); rope.visible = false; return; }
@@ -306,6 +335,7 @@ export function createTravelerCharacter({ scene, state, player, surfaceAt, terra
       placeFeet(dt, !acting || combat.clip === 'block' || combat.clip === 'combatIdle');
       castArms(dt, acting ? null : castAt, state.swarmGesture || 'attract');
       swingArms(dt, hook);
+      gripWall(dt, wall); climbArms(dt, hook?.climb);
       if (combat?.trail && sword) { root.updateMatrixWorld(true); trail.push(sword, dt); } else trail.fade(dt);
       kickDust(dt, combat?.clip === 'roll', pose.landed);
     },

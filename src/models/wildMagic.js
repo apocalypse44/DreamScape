@@ -16,8 +16,8 @@ export const SEEDS = { drift: 4.5 };           // seconds the dandelion's seeds 
 export const VANE = { steps: 6, start: 3 };    // sixths of a turn; 0 points at the crystal. Calm turns it one, chaos two
 const TAKE = 1.7;  // reach to a page, sideways and vertically
 const LEVEL = 7;   // a gale or hint only counts on the same floor: not from a castle hall or the Sky Garden overhead
-export const NOSE = 45; // how far the dog can smell a page around the Tower
-export const LEAN = 95; // how far the wind leans toward a page in the kingdoms, where the dog does not go
+export const LEAN_TOWER = 45; // how far the wind leans toward a page around the Tower
+export const LEAN = 95; // how far the wind leans toward a page in the kingdoms
 
 export const REGIONS = { hub: 'THE TOWER', clover: 'CLOVER', heart: 'HEART', diamond: 'DIAMOND', spade: 'SPADE' };
 const REGION_OF = { hub: 'hub', trees: 'clover', crystals: 'heart', pillars: 'diamond', wisps: 'spade' }; // world biome kinds
@@ -211,10 +211,8 @@ export function createWildMagic({ sites, groundAt }) {
       }
       return { lift: up, taken };
     },
-    /** The nearest page the dog can smell (around the Tower), or null. */
-    scent: p => nearest(p, NOSE, region => region === 'hub'),
-    /** Where the wind leans in a kingdom, or null. Not on arrival: within 10 m the place speaks for itself. */
-    lean(p) { const s = nearest(p, LEAN, region => region !== 'hub'); return s && !near(p, s, 10) ? s : null; },
+    /** Where the wind leans: to the nearest page, or null. Not on arrival: within 10 m the place speaks for itself. */
+    lean(p) { const s = nearest(p, LEAN_TOWER, region => region === 'hub') ?? nearest(p, LEAN, region => region !== 'hub'); return s && !near(p, s, 10) ? s : null; },
     /** What to do at the place the traveller stands in, or null. */
     hint(p, chaos) {
       const left = id => pages.includes(id) && !found.has(id), wildNow = chaos >= GALE.chaosAt;

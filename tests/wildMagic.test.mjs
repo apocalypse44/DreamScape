@@ -60,13 +60,13 @@ test('the quiet page shows itself only to stillness', () => {
   assert.deepEqual(step(4, [], .05).taken, ['still']);
 });
 
-test('the dog smells the nearest page left; a save keeps what was found', () => {
+test('the wind leans to the nearest page left round the Tower; a save keeps what was found', () => {
   const { wild } = play({ x: 0, z: 0 });
-  assert.equal(wild.scent({ x: 0, z: 0 }), sites.leaves);
+  const from = s => ({ x: s.x + 12, z: s.z }); assert.equal(wild.lean(from(sites.leaves)), sites.leaves);
   wild.restore({ found: ['leaves', 'chimes', 'nonsense'] });
   assert.equal(wild.found, 2); assert.ok(wild.place('leaves').open && wild.place('chimes').rung.has(2));
-  assert.equal(wild.scent({ x: 30, z: 0 }), sites.vent);
-  assert.equal(wild.scent({ x: 500, z: 0 }), null);
+  assert.equal(wild.lean(from(sites.vent)), sites.vent); assert.notEqual(wild.lean(from(sites.leaves)), sites.leaves);
+  assert.equal(wild.lean({ x: 500, z: 0 }), null);
 });
 
 const lone = (id, site, extra = {}) => { const wild = createWildMagic({ sites: { [id]: { x: 0, z: 0, ...site } }, groundAt: () => 0 });
@@ -100,10 +100,10 @@ test('Clover: the page is where the seeds come down, once they have', () => {
   wild.cast({ x: 0, z: 5 }, 0, .05); assert.equal(wait(1, land), null);
   assert.equal(wait(SEEDS.drift, land), 'dandelion');
 });
-test('a gale thrown from a floor far above touches nothing below; the wind leans only in the kingdoms', () => {
+test('a gale thrown from a floor far above touches nothing below; the wind leans from afar, not once you are there', () => {
   const { wild } = lone('sand', {});
   assert.deepEqual(wild.cast({ x: 0, y: 32, z: 3 }, 0, .9).hit, []);
-  assert.equal(wild.scent({ x: 20, z: 0 }), null); assert.ok(wild.lean({ x: 20, z: 0 })); assert.equal(wild.lean({ x: 4, z: 0 }), null);
+  assert.ok(wild.lean({ x: 20, z: 0 })); assert.equal(wild.lean({ x: 4, z: 0 }), null);
 });
 
 test('every world seed gets all seventeen pages, apart, each in its own kingdom, on ground chaos barely moves', () => {

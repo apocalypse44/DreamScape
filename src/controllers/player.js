@@ -1,7 +1,7 @@
-import { SLAB_SIZE } from '../models/quest.js';
 import { MOVEMENT } from '../models/movementConfig.js';
 import { createRecovery } from '../models/recovery.js';
 import { createColliderIndex } from '../models/colliderIndex.js';
+const SLAB_SIZE = 3; // a platform that gives no width
 
 // Highest walkable surface at (x, z) that is no higher than `limit`: platforms or terrain.
 // Used by visuals (dog, foot IK) so they stand on slabs and rims, not the ground beneath.
@@ -63,11 +63,16 @@ export function createPlayerController({ state, keys, player, chunks, terrainHei
   const contains = (p, x, z, pad) => p.contains ? p.contains(x, z, pad) :
     Math.abs(x - p.x) < (p.width ?? SLAB_SIZE) / 2 + pad && Math.abs(z - p.z) < (p.depth ?? SLAB_SIZE) / 2 + pad;
 
+  // Already against a body (it rose beside the player, or a climb was let go): stepping out by the nearest side is always allowed.
+  const overlap = (p, x, z) => Math.min((p.width ?? SLAB_SIZE) / 2 - Math.abs(x - p.x), (p.depth ?? SLAB_SIZE) / 2 - Math.abs(z - p.z));
+  const leaving = (p, x, z) => p.x !== undefined && p.z !== undefined && contains(p, player.position.x, player.position.z, EDGE) &&
+    overlap(p, x, z) < overlap(p, player.position.x, player.position.z) - 1e-6;
+
   function canMoveTo(x, z, feet) {
     return !collidesAt(x, z) && terrainHeight(x, z) - feet <= MOVEMENT.stepHeight &&
       !platforms.some(p => p.solid && feet + MOVEMENT.stepHeight < topAt(p, x, z) - 0.01 &&
         feet + MOVEMENT.stepHeight + MOVEMENT.eyeHeight > p.bottom &&
-        contains(p, x, z, EDGE));
+        contains(p, x, z, EDGE) && !leaving(p, x, z));
   }
 
   function updatePlayer(dt) {

@@ -136,6 +136,7 @@ export function createWorldMap({ world, player, state, quest, spade, clover, hea
   // returned grimoire page (drawn exactly as the page reveal draws it), the inventory.
   overlay.innerHTML = `<div class="atlas" data-state="closed">
     <button type="button" class="map-close" aria-label="Close the grimoire">✕</button>
+    <button type="button" class="map-lab">MOVEMENT LAB →</button>
     <div class="book"><div class="spreads">
       <section class="spread map-spread" data-spread="atlas" aria-label="World atlas"><canvas class="map" aria-label="Map of the four kingdoms"></canvas><p class="map-loading" role="status">The atlas is tracing the land…</p></section>
       <section class="spread paper-spread quest-spread" data-spread="quests" aria-labelledby="grimoireQuestHeading"><div class="page-col"><p class="page-kicker">YOUR UNWRITTEN STORY</p><h3 id="grimoireQuestHeading">Oaths &amp; Echoes</h3><p class="quest-intro">Explore in stillness. Discover in chaos.</p><p class="journal-summary" role="status"></p></div><div class="page-col"></div></section>
@@ -535,7 +536,7 @@ export function createWorldMap({ world, player, state, quest, spade, clover, hea
     const cursed = quest.stage === 'cursed' || quest.stage === 'return';
     if (quest.stage === 'cursed') {
       quest.embers.forEach(e => {
-        if (e.taken || (e.challenge === 'hound' && quest.houndCarrying)) return;
+        if (e.taken) return;
         const [x, y] = toMap(e.x, e.z);
         const glow = ctx.createRadialGradient(x, y, 0, x, y, 22 * u);
         glow.addColorStop(0, 'rgba(255,170,60,.95)');
@@ -563,7 +564,7 @@ export function createWorldMap({ world, player, state, quest, spade, clover, hea
     ctx.lineWidth = 2 * u;
     ctx.strokeStyle = '#fff';
     ctx.stroke();
-    if (cursed && quest.houndCarrying) label('HOUND', dx, dy - 18 * u, { font: `bold ${13 * u}px 'DM Mono', monospace`, color: '#ff9a7a' });
+    if (cursed) label('HOUND', dx, dy - 18 * u, { font: `bold ${13 * u}px 'DM Mono', monospace`, color: '#ff9a7a' });
 
     // Player: a pulsing ring and an arrow along the facing direction. Forward is (-sin yaw, -cos yaw).
     const [px, py] = toMap(player.position.x, player.position.z);
@@ -671,6 +672,7 @@ export function createWorldMap({ world, player, state, quest, spade, clover, hea
   }
 
   button.addEventListener('click', () => setOpen(!open));
+  overlay.querySelector('.map-lab').addEventListener('click', () => { location.href = 'movement-lab.html'; }); // for now: try new movement
   overlay.querySelector('.map-close').addEventListener('click', () => setOpen(false));
   overlay.addEventListener('click', event => { if (event.target === overlay) setOpen(false); });
   addEventListener('keydown', event => {
@@ -678,7 +680,7 @@ export function createWorldMap({ world, player, state, quest, spade, clover, hea
     if (event.code === 'KeyM' && !event.repeat) {event.preventDefault();setOpen(!open);}
     else if (event.code === 'Escape' && open) {event.preventDefault();setOpen(false, false);}
     else if(open&&atlas.dataset.state==='open'&&(event.code==='ArrowRight'||event.code==='ArrowLeft')){event.preventDefault();overlay.querySelector(event.code==='ArrowRight'?'.book-next':'.book-prev').click();}
-    else if(open&&atlas.dataset.state==='closed'&&(event.code==='Enter'||event.code==='Space')&&document.activeElement!==overlay.querySelector('.map-close')){event.preventDefault();setBook('open');}
+    else if(open&&atlas.dataset.state==='closed'&&(event.code==='Enter'||event.code==='Space')&&!document.activeElement?.matches('.map-close,.map-lab')){event.preventDefault();setBook('open');}
     else if(event.code==='Tab'&&open){
       const focusable=[...overlay.querySelectorAll('button:not(:disabled)')].filter(b=>!b.closest('[inert]')&&b.getClientRects().length);
       const first=focusable[0],last=focusable.at(-1);

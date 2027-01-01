@@ -3,7 +3,7 @@
 // (stone, window light, pages); the watchtower model it replaced needed ten with its shadows.
 import { createMason, masonryMaterial, PAINT } from './masonry.js';
 
-export const TOWER_TOP = 18.2; // tip of the spire above the footing; the crystal floats over it
+export const TOWER_TOP = 18.2; // tip of the spire above the footing; the grimoire floats over it
 const PAGES = 16;
 const wall = y => 2.62 - y * .062;          // the shaft leans in as it rises
 const GALLERY = 9, LIBRARY = 9.5, EAVE = 12.6, DRUM = 1.95;

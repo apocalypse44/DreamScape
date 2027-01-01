@@ -5,3 +5,14 @@
 #labPanel{max-height:calc(100vh - 60px);overflow:auto}#showcase{margin:10px 0;border-top:1px solid #d0d7c7;padding-top:8px}#showcase summary{font:600 12px system-ui,sans-serif;color:#244a40;cursor:pointer;padding:4px 0}
 #showcase .eyebrow{display:block;margin-top:9px}.showRow{display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:4px}.showRow select{min-width:0;font:11px system-ui,sans-serif;border:1px solid #b7c6b6;background:#f6f2e6;border-radius:7px;padding:7px}.showRow button{padding:7px 10px;text-align:center}
 body.grimoire-playing header,body.grimoire-playing #labPanel,body.grimoire-playing footer,body.grimoire-playing #labHint{opacity:0!important;transition:opacity .5s}
+/* The hound chase (src/views/houndChaseArena.js) */
+body.chasing.playing header,body.chasing.playing #labPanel,body.chasing.playing footer,body.chasing #labHint{opacity:0!important;pointer-events:none}body.chasing header,body.chasing footer{color:#f6e9ff}body.chasing header p,body.chasing header .eyebrow,body.chasing footer span{color:#dccbe6}body.chasing kbd{color:#3b2a48}
+#chaseHud{position:absolute;inset:0;pointer-events:none;color:#fff3e2;font:12px system-ui,sans-serif;letter-spacing:.08em;text-shadow:0 1px 8px #1a0d22}#chaseHud[hidden],#chaseHud [hidden]{display:none}
+.chase-top{position:absolute;top:24px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:20px;white-space:nowrap}.chase-top span{font:600 13px Georgia,serif;letter-spacing:.22em}.chase-top time{font-variant-numeric:tabular-nums;min-width:52px}
+.chase-pips{display:flex;gap:9px}.chase-pips b{width:13px;height:13px;transform:rotate(45deg);border:1px solid #ffb050;background:#1a0d2280;transition:background .3s,box-shadow .3s}.chase-pips b.on{background:#ffb050;box-shadow:0 0 12px #ff8a30}
+.chase-goal{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);margin:0;max-width:min(640px,86vw);text-align:center;font-weight:600}
+.chase-result{position:absolute;left:50%;top:22%;transform:translateX(-50%);padding:20px 34px;text-align:center;background:#1a0d22d9;border:1px solid #ffb05080;border-radius:12px}.chase-result h3{margin:0 0 8px;font:400 28px Georgia,serif;letter-spacing:0}.chase-result p{margin:7px 0}.chase-result strong{color:#ffc066;margin-right:8px}
+.playing #labBack{opacity:0;pointer-events:none}
+@media(min-width:801px){footer{right:330px}#labHint{bottom:112px}}
+
+body #climbPrompt{bottom:124px}

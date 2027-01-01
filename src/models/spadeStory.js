@@ -22,7 +22,7 @@ export function storyVolumes(height) {
     {u:25.35,v:-18,width:3.3,depth:.35,bottom:1.5,height:5},
     {u:22,v:-18,width:3.4,depth:.35,bottom:4.7,height:1.8},
     {u:22,v:-23,width:10,depth:10,bottom:6.5,height:.25,name:'refuge-roof'},
-    ...[19.2,22.1].map(u=>({u,v:-25.5,width:2.1,depth:3,bottom:y,height:.6,name:'refuge-bed'})),
+    ...[19.2,22.1].map(u=>({u,v:-25.5,width:2.1,depth:3,bottom:y,height:.65,name:'refuge-bed'})),
     {u:25,v:-25,width:1.8,depth:1.8,bottom:y,height:1.15,name:'refuge-table'},
     {u:25,v:-21.5,width:1.2,depth:1.2,bottom:y,height:1.25,name:'supplies'},
     {u:19,v:-21,width:1.2,depth:1,bottom:y,height:1,name:'supplies'},

@@ -7,6 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 // Places: 'world' is live in every kingdom; the kingdoms exclude each other; 'fight' (a boss arena) and 'scene' (story
 // scenes, page reveals: they capture every key first) and 'map' exclude everything else.
 const KINGDOMS = ['hub', 'spade', 'clover', 'heart', 'diamond'];
+// 'chase' (the Ember Hound's) is hub land, but the hound is cursed then, so there is no dog to pet.
 const live = place => place === 'world' ? KINGDOMS : place === 'any' ? [...KINGDOMS, 'fight'] : [place];
 const BINDINGS = [
   // code, place, what it does, file it is read in
@@ -23,6 +24,7 @@ const BINDINGS = [
   ['Mouse0', 'world', 'gale', 'controllers/game.js'],
   ...[1, 2, 3, 4, 5].map(n => [`Digit${n}`, 'world', 'demo travel', 'views/demoSpawns.js']),
   ['KeyE', 'hub', 'pet the dog', 'controllers/encounters.js'],
+  ['KeyE', 'chase', 'grab a wall or a ledge', 'controllers/emberChase.js'],
   ['KeyE', 'spade', 'call the wisps, or open the chest when standing at it', 'controllers/game.js'],
   ['KeyE', 'clover', 'talk, use', 'rendering/cloverCampaign.js'],
   ['KeyE', 'heart', 'talk, use', 'rendering/heartCampaign.js'],
@@ -58,6 +60,7 @@ test('the guards that keep shared keys apart are in place', () => {
   assert.doesNotMatch(game, /pointerButtons\.has\(0\)/, 'the left button is the gale, not the wisps');
   assert.match(game, /keys\.has\("KeyE"\) && !spade\.atChest/);
   assert.match(game, /isInputActive: \(\) => [^\n]*< TOWER_LAND/, 'petting stays out of the kingdoms');
+  const encounters = read('controllers/encounters.js'); assert.match(encounters, /if \(cursed\(\) \|\|/, 'E grabs walls in the chase: no petting while cursed'); assert.match(encounters, /cursed = \(\) => quest\.stage === 'cursed' \|\| quest\.stage === 'return'/);
 });
 test('every key the source reads is listed above', () => {
   const SCENES = ['controllers/houndScene.js', 'controllers/cloverScenes.js', 'controllers/doorScene.js', 'controllers/grimoirePages.js'];

@@ -3,14 +3,14 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 const source=readFileSync(new URL('../src/models/grimoireJournal.js',import.meta.url),'utf8');
 const {grimoireQuests}=await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
-const fixture=()=>({quest:{stage:'companion',embers:[{taken:false},{taken:false},{taken:false}],houndCarrying:false},
+const fixture=()=>({quest:{stage:'companion',embers:[{taken:false},{taken:false},{taken:false}]},
   spade:{castle:{discovery:{count:0,complete:false}},echo:{recovered:false,progress:0,engaged:false},campaign:{stage:'meet',lit:0,strikes:0}}});
 const ARCHIVE=2,WITNESS=3,CROWN=4;
 test('grimoire hints follow the hound quest without marking an unfinished cure complete',()=>{
   const {quest,spade}=fixture();
   let tasks=grimoireQuests(quest,spade);assert.equal(tasks.length,9);assert.equal(tasks.some(t=>t.done),false);
   assert.match(tasks[0].progress,/Shift/);assert.match(tasks[0].hint,/Chaos/); // step 1 says how to start: stir chaos
-  quest.stage='cursed';quest.houndCarrying=true;quest.embers[0].taken=true;
+  quest.stage='cursed';quest.embers[0].taken=true;
   const hound=grimoireQuests(quest,spade)[0];assert.equal(hound.done,false);assert.match(hound.hint,/calm down/);assert.match(hound.progress,/1\/3/);
   quest.stage='return';quest.embers.forEach(e=>e.taken=true);
   assert.equal(grimoireQuests(quest,spade)[0].done,false);assert.match(grimoireQuests(quest,spade)[0].hint,/offer/);

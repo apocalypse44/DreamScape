@@ -5,6 +5,7 @@
 // Stop order: greedy nearest-neighbour from the player (the usual heuristic for this small travelling
 // salesman problem). Each leg between stops is an A* path (models/pathfinding.js). Legs are planned
 // one per frame, so a full replan never costs more than one A* search in a single frame.
+import { CHASE_START } from '../models/quest.js';
 import { findPath } from '../models/pathfinding.js';
 
 const SAMPLE = 1.5;      // ribbon resolution along the route (m)
@@ -92,18 +93,12 @@ export function createNavigation({ scene, camera, player, quest, companion, terr
   let destination=null;
   let lastPlan = -Infinity, plannedVersion = -1, ribbonKey = '', ribbonAt = -Infinity, time = 0, shown = true;
 
-  // Where to go (unordered). The hound's ember travels with the hound, so it is a moving stop.
+  // Where to go (unordered).
   // Only the ember quest is routed; map destinations (e.g. Neris) are found by exploring.
   function stops() {
     if (quest.stage === 'return') return [{ id: 'shrine', x: shrine.x, z: shrine.z, name: 'SHRINE' }];
     if (quest.stage !== 'cursed') return [];
-    const list = quest.embers.flatMap((e, i) => {
-      if (e.taken) return [];
-      const carried = e.challenge === 'hound' && quest.houndCarrying;
-      return [{ id: `ember${i}${carried ? 'h' : ''}`, x: carried ? companion.position.x : e.x,
-        z: carried ? companion.position.z : e.z, name: carried ? 'HOUND' : 'EMBER' }];
-    });
-    return [...list, { id: 'shrine', x: shrine.x, z: shrine.z, name: 'SHRINE' }];
+    return quest.chaseGoal ? [] : [{ id: 'plaza', x: CHASE_START.x, z: CHASE_START.z, name: 'HOUND' }]; // in the chase, the hound itself leads
   }
   // Which stops remain, independent of their order: a change means a new route.
   const signatureOf = list => `${quest.stage}|${list.map(s => s.id).sort().join(',')}`;

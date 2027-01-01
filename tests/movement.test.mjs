@@ -282,7 +282,7 @@ test('the occupied Lantern Refuge can be entered and exited and its beds stay so
   f.controller.teleport({x:-366,z:-12,top:1.5});f.keys.add('KeyW');f.state.yaw=0;
   frames(f,72);assert.ok(f.player.position.z<-20&&f.player.position.z>-24,'refuge doorway must be open');
   f.state.yaw=Math.PI;frames(f,72);assert.ok(f.player.position.z>-18,'refuge exit must be open');
-  f.controller.teleport({x:-363.2,z:-22,top:1.65});f.state.yaw=0;frames(f,100);
+  f.controller.teleport({x:-363.2,z:-22.2,top:1.65});f.state.yaw=0;frames(f,100); // clear of the supplies behind, which used to hold the player still
   assert.ok(f.player.position.z>-24.1,'bed blocks walking');
 });
 

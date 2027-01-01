@@ -1,13 +1,14 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DreamScape · Traveller playground</title><link rel="stylesheet" href="styles/movement-lab.css"><link rel="stylesheet" href="styles/arena.css"><link rel="stylesheet" href="styles/grimoireReveal.css"></head>
+<title>DreamScape · Traveller playground</title><link rel="icon" href="data:,"><link rel="stylesheet" href="styles/movement-lab.css"><link rel="stylesheet" href="styles/arena.css"><link rel="stylesheet" href="styles/grimoireReveal.css"></head>
 <body>
 <main id="lab"><canvas id="labCanvas" tabindex="0" aria-label="Traveller movement playground"></canvas>
 <header><span class="eyebrow">DREAMSCAPE · CHARACTER STUDY 02</span><h1>The sigil-blade wanderer.</h1><p>Explore, leap, and test your blade on the training yard. The red-headed sentinel strikes back.</p></header>
 <aside id="labPanel"><span class="eyebrow">TRAVELLER PLAYGROUND</span><h2>Find your rhythm.</h2>
 <p id="labStatus" role="status">Preparing the traveller…</p>
-<div class="buttons"><button id="explore" disabled>Explore the course</button><button id="portrait" disabled>View character</button><button id="reset">Back to the clearing</button><button id="gaps">Try the ledges</button><button id="sky">Try the sky crossing</button><button id="citadel">Face Sile at the Prism Citadel</button><button id="gatehall">Face Morcant in the Gatehall</button><button id="finale">The Last Page: Veyr and the Hollow Crown</button></div>
+<div class="buttons"><button id="chase" disabled>Chase the Ember Hound</button><button id="explore" disabled>Explore the course</button><button id="portrait" disabled>View character</button><button id="reset">Back to the clearing</button><button id="gaps">Try the ledges</button><button id="sky">Try the sky crossing</button><button id="citadel">Face Sile at the Prism Citadel</button><button id="gatehall">Face Morcant in the Gatehall</button><button id="finale">The Last Page: Veyr and the Hollow Crown</button></div>
 <details id="showcase"><summary>Developer showcase</summary>
+<span class="eyebrow">THE HOUND CHASE, FROM</span><div class="showRow"><button id="chaseDash" disabled>The wall run</button><button id="chaseShards" disabled>The burning shards</button><button id="chaseWalls" disabled>The twin walls</button><button id="chaseStand" disabled>The last stand</button></div>
 <p class="quiet">Combat: the two fight buttons above. Characters: the gallery below.</p>
 <span class="eyebrow">CUTSCENES IN THE LAB</span><div class="showRow"><button id="morcantEnding">Morcant’s ending and the forging</button></div>
 <div class="showRow"><button id="sileEnding">Sile’s ending</button></div>
@@ -24,8 +25,8 @@
 <div class="galleryRow2"><select id="galleryClip" aria-label="Animation"></select><select id="galleryFace" aria-label="Expression"></select></div></section>
 <dl><div><dt>Motion</dt><dd id="pose">Loading</dd></div><div><dt>Speed</dt><dd id="speed">0.0</dd></div><div><dt>Frame rate</dt><dd id="frames">—</dd></div><div><dt>Strikes landed</dt><dd id="hits">0</dd></div></dl>
 <p class="quiet">The traveller is ready when the buttons light up. Escape frees the mouse. This playground is separate from your quest progress.</p>
-<a href="index.html?seed=1234&amp;unlock=all">Try the traveller in DreamScape →</a></aside>
-<footer><span><kbd>W A S D</kbd> MOVE</span><span><kbd>SHIFT</kbd> RUN</span><span><kbd>SPACE</kbd> HOLD TO JUMP HIGHER</span><span><kbd>C</kbd> CROUCH</span><span><kbd>LMB</kbd> SLASH ×3</span><span><kbd>RMB</kbd> BLOCK</span><span><kbd>F</kbd> ROLL</span><span><kbd>X</kbd> SHEATHE</span><span><kbd>E</kbd> CAST</span><span><kbd>Q</kbd> HOLD TO SWING · SPACE LETS GO HIGH</span><span><kbd>G</kbd> CHAOS (SPENDS CHARGE)</span><span>MORCANT: <kbd>LMB</kbd> FLAME LANCE <kbd>RMB</kbd> TIDE WARD <kbd>E</kbd> GALE <kbd>Q</kbd> STONE WALL</span><span><kbd>ENTER</kbd> SKIP SCENE</span><span><kbd>X</kbd> CLOSE THE GRIMOIRE</span><span><kbd>R</kbd> RESET</span></footer>
+<a id="labBack" href="index.html">← Back to the main menu</a><br><a href="index.html?seed=1234&amp;unlock=all">Try the traveller in DreamScape →</a></aside>
+<footer><span><kbd>W A S D</kbd> MOVE</span><span><kbd>SHIFT</kbd> RUN</span><span><kbd>SPACE</kbd> HOLD TO JUMP HIGHER</span><span><kbd>SPACE</kbd> AGAIN IN THE AIR: GALE DASH</span><span><kbd>E</kbd> GRABS A LEDGE OR ROUGH WALL · <kbd>W</kbd> CLIMBS · <kbd>SPACE</kbd> LEAPS OFF</span><span><kbd>C</kbd> CROUCH</span><span><kbd>LMB</kbd> SLASH ×3</span><span><kbd>RMB</kbd> BLOCK</span><span><kbd>F</kbd> ROLL</span><span><kbd>X</kbd> SHEATHE</span><span><kbd>E</kbd> CAST</span><span><kbd>Q</kbd> HOLD TO SWING · SPACE LETS GO HIGH</span><span><kbd>G</kbd> CHAOS (SPENDS CHARGE)</span><span>MORCANT: <kbd>LMB</kbd> FLAME LANCE <kbd>RMB</kbd> TIDE WARD <kbd>E</kbd> GALE <kbd>Q</kbd> STONE WALL</span><span><kbd>ENTER</kbd> SKIP SCENE</span><span><kbd>X</kbd> CLOSE THE GRIMOIRE</span><span><kbd>R</kbd> RESET</span></footer>
 <div id="chaosVeil"></div><div id="arenaFlash"></div>
 <section id="arenaHud" hidden aria-label="Sile fight"><div id="bossBar"><span>SILE THE HARVESTER</span><div class="bar"><i id="bossHp"></i></div></div>
 <div id="youBar"><div class="bar"><i id="youHp"></i></div><div id="chargePips" aria-label="Chaos charge"><b></b><b></b><b></b></div><span id="chaosState">CALM</span></div>

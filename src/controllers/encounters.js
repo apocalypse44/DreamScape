@@ -16,12 +16,11 @@ export function createEncounters({ scene, camera, renderer, world, state, keys, 
   const embers = new EmberSystem(scene);
   const dog = companion.dogHandle;
   const dogBrain = new DogBrain({ scene, dog, terrainHeight: world.terrainHeight });
-  let people = null;
+  let people = null, flying = -1; // flying: the ember on its way from the hound to the traveller
   const promptPos = new THREE.Vector3();
 
   // The dog's moods only tell apart the cursed hound (cursed + return) from the dog.
   const cursed = () => quest.stage === 'cursed' || quest.stage === 'return';
-  const feetAboveGround = () => player.position.y - 2.05 - world.terrainHeight(player.position.x, player.position.z);
 
   function spawnPeople() {
     people?.dispose();
@@ -48,7 +47,6 @@ export function createEncounters({ scene, camera, renderer, world, state, keys, 
     if (dogBrain.tryPet(player.position)) {
       state.interactionLock = PET_TIME;
       addChaos(PET_CHAOS_DROP);
-      if (companion.invite()) toast('YOUR DOG COMES ALONG · IT CAN SMELL LOST PAGES AROUND THE TOWER', 4500);
     }
   });
 
@@ -56,7 +54,7 @@ export function createEncounters({ scene, camera, renderer, world, state, keys, 
     get keeper() { return people?.keeper ?? null; },
     get dogState() { return dogBrain.state; }, // debugging: free / sit / bark / wait / pet / howl
     update(dt, t) {
-      embers.setWorldVisible(cursed());
+      embers.setWorldVisible(flying);
       embers.update(dt, t, player.position, state.chaos);
       people?.update(dt, { playerPos: player.position, sprinting: keys.has('ShiftLeft') || keys.has('ShiftRight'), chaos: state.chaos, camera, renderer,
         cinematic: state.cinematic, speaker: state.cinematicSpeaker, face: state.cinematicFace, dogPos: dog.object.visible !== false ? dog.object.position : null });
@@ -75,8 +73,7 @@ export function createEncounters({ scene, camera, renderer, world, state, keys, 
         playerPos: player.position,
         sprinting: keys.has('ShiftLeft') || keys.has('ShiftRight'),
         crouching: state.crouching,
-        // Up on the ember slab climb, the dog waits below and barks you on.
-        onCourse: feetAboveGround() > 1.5 && quest.platforms.some(slab => Math.hypot(player.position.x - slab.x, player.position.z - slab.z) < 4),
+        onCourse: false,
         cursed: cursed(),
         nextEmberPos: quest.nextEmber(),
       });
@@ -86,14 +83,15 @@ export function createEncounters({ scene, camera, renderer, world, state, keys, 
       embers.pickup(i);
       toast(count < total ? `EMBER ${count}/${total}` : 'ALL EMBERS GATHERED · TAKE THEM TO THE SHRINE KEEPER', count < total ? undefined : 4000);
     },
-    setEmberPosition(i, pos) { embers.setEmberPosition(i, new THREE.Vector3(pos.x, pos.y, pos.z)); },
-    startOffering(onDone) { embers.startOffering(shrine.crystalWorldPosition, onDone); },
+    /** The ember the hound has just shed, each frame of its flight; pos null when none flies. */
+    setEmberPosition(i, pos) { flying = pos ? i : -1; if (pos) embers.setEmberPosition(i, new THREE.Vector3(pos.x, pos.y, pos.z)); },
+    startOffering(onDone) { embers.startOffering(shrine.bookWorldPosition, onDone); },
 
     restoreEmbers(taken, offered) { taken.forEach((got, i) => { if (got) embers.restoreTaken(i, offered); }); },
 
     // R: rebuild everything from the seed. Call after quest.reset() so embers are back at their start.
     reset() {
-      hidePrompt();
+      hidePrompt(); flying = -1;
       embers.setEmbers(quest.embers.map(({ x, y, z }) => new THREE.Vector3(x, y, z)));
       dogBrain.reset();
       spawnPeople();

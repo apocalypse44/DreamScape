@@ -48,7 +48,6 @@ test('progress inside a chapter survives', () => {
   s.wild.restore({ found: ['leaves'] }); s.won.add('morcant'); s.mana.set(.7);
   const to = roundTrip(s);
   assert.equal(to.quest.embers.filter(e => e.taken).length, 1);
-  assert.equal(to.quest.houndCarrying, true);
   assert.equal(to.spade.campaign.lit, 2);
   assert.equal(to.clover.generation, 2);
   assert.ok(to.heart.reefReady);

@@ -1,6 +1,5 @@
-// The Ember Hound parkour, on the real terrain across many world seeds: the climb must start once the course
-// appears in a strong sprint (~0.75 chaos, as before 6196fe7 lifted the shards), and the reshaping ground
-// must never rise through a shard. Prints the per-seed start chaos when run directly.
+// The Ember Hound's stones, on the real terrain across many world seeds: the ground under the path must be level with the
+// plaza (no hill through a stone, no short cut up), calm or chaotic, and the last stone must come down on flat ground.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -20,34 +19,19 @@ globalThis.THREE = { CylinderGeometry: Geometry, ConeGeometry: Geometry, MeshLam
     smoothstep: (x, lo, hi) => x <= lo ? 0 : x >= hi ? 1 : ((x - lo) / (hi - lo)) ** 2 * (3 - 2 * (x - lo) / (hi - lo)) } };
 globalThis.history = { replaceState() {} };
 const { createWorld } = await import(moduleUrl(new URL('../src/models/world.js', import.meta.url)));
-const { createQuest } = await import(moduleUrl(new URL('../src/models/quest.js', import.meta.url)));
-
-const JUMP = 10.5 ** 2 / 50; // apex, m
-// Best take-off ground beside a shard: highest terrain in a ring just outside its rock.
-const launch = (world, s, chaos) => {
-  let best = -Infinity;
-  for (let a = 0; a < 24; a++) for (const r of [2, 2.6, 3.2]) best = Math.max(best, world.heightAt(s.x + Math.cos(a / 24 * 2 * Math.PI) * r, s.z + Math.sin(a / 24 * 2 * Math.PI) * r, chaos));
-  return best;
-};
-const COURSE_CHAOS = [0.66, 0.75, 0.88, 0.98];
-test('the ember climb starts by ~0.8 chaos on almost every seed and no shard is ever swallowed', () => {
-  const starts = [];
+const { COURSE } = await import(moduleUrl(new URL('../src/models/houndChase.js', import.meta.url)));
+const { SHRINE } = await import(moduleUrl(new URL('../src/models/quest.js', import.meta.url)));
+test('the chase stands clear of the land on every seed, and comes home to level ground', () => {
   for (let seed = 1000; seed < 1030; seed++) {
     globalThis.location = { search: `?seed=${seed}` };
     const world = createWorld({ scene: {}, state: { chaos: 0 }, player: { position: { x: 0, z: 0 } }, onChunk() {} });
-    const p = createQuest({ world, state: { chaos: .06, mode: 'calm' }, player: { position: { x: 0, y: 2, z: 0 } } }).platforms;
-    for (const s of p) for (const c of COURSE_CHAOS) for (const [dx, dz] of [[0, 0], ...s.outline]) {
-      assert.ok(s.top - world.heightAt(s.x + dx, s.z + dz, c) >= .29, `seed ${seed}: ground rises through a shard at chaos ${c}`);
+    for (const chaos of [.06, .5, .98]) {
+      const floor = world.heightAt(SHRINE.x, SHRINE.z, chaos); assert.ok(Math.abs(floor - 1.5) < .01);
+      for (const p of COURSE) for (const a of [-.5, 0, .5]) for (const b of [-.5, 0, .5]) {
+        const h = world.heightAt(SHRINE.x + p.x + a * p.w, SHRINE.z + p.z + b * p.d, chaos) - floor;
+        assert.ok(h < p.y - 1, `seed ${seed}: the land is ${h.toFixed(1)} m up under ${p.id}`);
+        if (p.id === 'crown' && Math.hypot(a, b) < .6 || ['step-1', 'step-2', 'foot'].includes(p.id)) assert.ok(Math.abs(h) < .25, `seed ${seed}: ${h.toFixed(2)} m under ${p.id}`);
+      }
     }
-    // Lowest chaos at which some shard is reachable from its ground and every later one from the last or its ground.
-    const ok = (t, prev, c) => t.top - Math.max(prev ?? -Infinity, launch(world, t, c)) <= JUMP - .15;
-    const reachable = c => p.some((s, i) => ok(s, null, c) && p.slice(i + 1).every((t, j) => ok(t, p[i + j].top, c)));
-    let start = 1;
-    for (let c = .66; c <= .981; c += .01) if (reachable(c)) { start = +c.toFixed(2); break; }
-    starts.push(start);
   }
-  starts.sort((a, b) => a - b);
-  if (process.argv[1]?.endsWith('courseReach.test.mjs')) console.log('start chaos by seed:', starts.join(' '));
-  assert.ok(starts[Math.floor(starts.length * .9)] <= .8, `90th percentile start chaos ${starts[Math.floor(starts.length * .9)]}`);
-  assert.ok(starts.at(-1) <= .92, `worst seed needs ${starts.at(-1)}`);
 });

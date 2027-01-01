@@ -69,7 +69,7 @@ export function createHelpPanel({ quest, spade, clover, heart, diamond, state, f
       poll = 0.5;
       if (wild) {
         const here = region(), set = wild.region(here);
-        const text = `LOST PAGES · ${REGIONS[here]} ${set.found}/${set.total} · ALL ${wild.found}/${wild.total}${set.complete ? '' : here === 'hub' ? ' · FOLLOW YOUR DOG WHEN CALM' : ' · FOLLOW THE WIND WHEN CALM'}`;
+        const text = `LOST PAGES · ${REGIONS[here]} ${set.found}/${set.total} · ALL ${wild.found}/${wild.total}${set.complete ? '' : ' · FOLLOW THE WIND WHEN CALM'}`;
         if (pagesEl.textContent !== text) pagesEl.textContent = text;
       }
       const task = current(), step = `${task.id}:${task.hint}`, progress = task.done ? 'Done' : task.progress;

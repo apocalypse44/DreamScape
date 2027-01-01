@@ -17,12 +17,11 @@ export function grimoireQuests(quest, spade, clover, diamond, heart, finale = nu
   return [
     {id:'hound',chapter:'I · THE CROSSING',title:'The Ember Hound',done:stage==='cured',locked:false,
       // progress is the always-on tracker line, so it says what to do next (playtesters stalled here not knowing)
-      progress:stage==='companion'?'Hold Shift to run wild and stir chaos':stage==='cured'?'The pup rests with the Shrine Keeper at the Grimoire Tower'
-        :stage==='return'?'3/3 embers · bring them to the Shrine Keeper':`${embers}/3 embers · follow the blue route`,
+      progress:quest.chaseGoal?`${embers}/3 embers · ${quest.chaseGoal[0]}${quest.chaseGoal.slice(1).toLowerCase().replace(/(?<!['’])\b[wsdge]\b|\ba\b(?=,)/g,k=>k.toUpperCase())}`:stage==='companion'?(quest.away?'Your dog waits at the Grimoire Tower. His story begins there':'Hold Shift to run wild and stir chaos'):stage==='cured'?'The pup rests with the Shrine Keeper at the Grimoire Tower'
+        :stage==='return'?'3/3 embers · bring them to the Shrine Keeper':`${embers}/3 embers · chase the hound up the stones round the Grimoire Tower`,
       hint:stage==='cured'?'Go west to Spade. Find Neris at the Lantern Refuge, the first house on your right after the gate.'
         :stage==='return'?'You have all three embers. Follow the blue route back to the Shrine Keeper at the Grimoire Tower, then walk calmly and stand still to offer them.'
-        :stage==='cursed'?(quest.houndCarrying?'Follow the blue route and the arrow to the embers. Stay in chaos (Shift or G): it raises the peaks they rest on. For the ember the hound carries, calm down and walk up to it.'
-          :'Follow the blue route to the remaining embers, then back to the shrine. Stay in chaos (Shift or G): it raises the peaks they rest on.')
+        :stage==='cursed'?'The hound’s fire tears stones out of the plaza as it runs. Follow it up: press E at an ivied wall or a ledge to grab it and W to climb, jump along a smooth wall to run on it, and press Space again in the air to dash. Chaos (Shift or G) holds up the dark shards. At the top, calm down: let go of every key and let it come to you.'
         :'The world has two moods. Calm (walking) keeps it soft, and people and the shrine only speak to you then. Chaos (hold Shift to run, or press G) reshapes the land and raises peaks you cannot reach in calm. The seal at the bottom right shows which you are in. Stir chaos now: it wakes your companion’s curse and starts the quest.',
       stamp:'PACT RESTORED',destination:stage==='cured'?'spade-refuge':'quest'},
     {id:'swarm',chapter:'II · THE SPADE KINGDOM',title:'The Swarm Remembers',done:chapter==='complete',locked:early,

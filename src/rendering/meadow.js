@@ -32,6 +32,9 @@ export function bendGrass({ x, y, z, yaw, range, halfAngle }) {
   Object.assign(gale.uGaleAt.value, { x, y, z, w: 0 });
   Object.assign(gale.uGaleDir.value, { x: -Math.sin(yaw), y: -Math.cos(yaw), z: range, w: Math.cos(halfAngle) });
 }
+// Ground torn open by the Ember Hound's stones (views/houndChaseArena.js): nothing grows there until it closes. Each: x, z, radius.
+const TORN = 14, torn = { uTorn: { value: new Float32Array(TORN * 3) }, uTornCount: { value: 0 } };
+export function tearGrass(wounds) { torn.uTornCount.value = Math.min(TORN, wounds.length); wounds.slice(0, TORN).forEach((w, i) => torn.uTorn.value.set([w.x, w.z, w.r], i * 3)); }
 // Where blades may grow: the hub's open ground, clear of paving, the water and the tower.
 export function grassGrows(x, z) {
   if (Math.hypot(x, z) > LAWN_END) return false;
@@ -66,13 +69,13 @@ export function createMeadow({ scene, world, player, isLow }) {
   const { hash, noise, chunks, biomeAt } = world;
   const root = new THREE.Group(); root.name = 'Tower meadow'; scene.add(root);
   const shape = clump(hash), tiles = new Map(), pool = [];
-  const shared = { uMeadowTime: { value: 0 }, uFeet: { value: new THREE.Vector3() }, uReach: { value: 42 }, uDry: lawnDry, ...gale };
+  const shared = { uMeadowTime: { value: 0 }, uFeet: { value: new THREE.Vector3() }, uReach: { value: 42 }, uDry: lawnDry, ...gale, ...torn };
   const material = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, shared);
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>
 attribute float aTip, aPetal; attribute vec4 aSpot; attribute vec4 aLook; attribute float aBloom;
-uniform float uMeadowTime, uReach; uniform vec3 uFeet; uniform vec4 uGaleAt, uGaleDir;
+uniform float uMeadowTime, uReach; uniform vec3 uFeet; uniform vec4 uGaleAt, uGaleDir; uniform vec3 uTorn[${TORN}]; uniform int uTornCount;
 varying vec4 vBlade; varying vec3 vRoot; varying float vBloom, vPetal, vShade;${PATCH_GLSL}
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
 #include <packing>
@@ -84,6 +87,7 @@ float c = cos(aLook.w), s = sin(aLook.w);
 vec3 rootAt = (modelMatrix * vec4(aSpot.xyz, 1.0)).xyz;
 vec2 away = rootAt.xz - uFeet.xz; float gap = length(away);
 float size = aSpot.w * (1.0 - smoothstep(uReach * 0.7, uReach, gap));
+for (int i = 0; i < ${TORN}; i++) { if (i >= uTornCount) break; float d = distance(rootAt.xz, uTorn[i].xy); size *= smoothstep(uTorn[i].z * 0.84, uTorn[i].z * 1.06, d); }
 vec3 transformed = vec3(c * position.x - s * position.z, position.y, s * position.x + c * position.z) * vec3(1.0, size, 1.0);
 transformed.xz *= min(1.0, size * 2.0);
 if (aPetal > 0.5 && aBloom < 0.5) transformed = vec3(0.0);

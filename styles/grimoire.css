@@ -123,3 +123,6 @@ body.grimoire-open #chaosReadout { visibility: hidden; }
 #worldMap .book-controls button { min-width: 150px; }
 #worldMap .book-controls button:disabled { visibility: hidden; }
 #worldMap .book-folio { min-width: 110px; color: #e9cf8e; }
+/* For now: the way to the movement lab, in the screen's corner clear of the book. */
+#worldMap .map-lab { position: fixed; z-index: 9; left: 24px; bottom: 22px; padding: 9px 14px; border: 1px solid #d8b25a99; border-radius: 3px; background: #140e08cc; color: #e9cf8e; font: 600 11px 'DM Mono', monospace; letter-spacing: .16em; cursor: pointer; }
+#worldMap .map-lab:hover, #worldMap .map-lab:focus-visible { background: #d8b25a2e; outline: none; box-shadow: 0 0 16px #d8b25a40; }
